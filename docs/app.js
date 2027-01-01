@@ -2,7 +2,7 @@
 'use strict';
 const $ = name => document.getElementById(name);
 const qa = sel => Array.from(document.querySelectorAll(sel));
-const F = window.Flight, FPS = F.fps, COUNT = F.frames, END = COUNT - 1;
+const F = JSON.parse($('filmIndex').textContent), FPS = F.fps, COUNT = F.frames, END = COUNT - 1;
 const pad = n => String(n).padStart(2,'0');
 const stamp = f => pad(Math.floor(f/1440))+':'+pad(Math.floor(f/24)%60);
 const precise = f => stamp(f)+':'+pad(f%24);
@@ -24,7 +24,7 @@ const previews=[
  ['jupiter','Jupiter','29%','101%','center','43% center','40% center'],
  ['throat','The crossing','17%','98%','center','46% center','57% center']
 ];
-let active=-1, reel=null, deck=null, motion=!md.matches && !navigator.connection?.saveData, audible=false;
+let active=-1, reel=null, deck=$('openingPoster'), motion=!md.matches && !navigator.connection?.saveData, audible=false;
 let wasSound=false, current='film', dataMode=false, frameNo=0, studyNo=0, shotIdx=0;
 let resumeStory=null,returnTo='#film', playerSource=null, newFrame=-1, pendingPlay=false, busySeek=false, resumeAfterDrag=false;
 let lastMove, pendingRetry=0, resetWait, frameObserver=false, activeHash='', lastSection='', lastTick=0;
@@ -71,7 +71,13 @@ function chooseReel(i,intro=false){
   wrap.classList.add('on');
   if(prev){prev.classList.remove('on');setTimeout(()=>prev.remove(),1100)}
  };
- if(!prev)show();else pic.decode().catch(()=>{}).then(show);
+ if(!prev)show();
+ else if(prev.id==='openingPoster'){
+  // The film may start before the full-size still has arrived.
+  const reveal=()=>{if(!wrap.classList.contains('on'))show()};
+  clip.addEventListener('playing',reveal,{once:true});
+  pic.decode().then(reveal).catch(()=>{if(!motion)show()});
+ }else pic.decode().catch(()=>{}).then(show);
  displayMotion();
 }
 function audioUI(){
@@ -84,7 +90,7 @@ function ambience(on){
 }
 previews.forEach(([k,name],i)=>{
  const b=document.createElement('button');b.type='button';b.title=name;b.setAttribute('aria-label','Preview '+name);
- const im=new Image();im.src='stills/'+k+'-sm.webp';im.alt='';b.append(im);b.onclick=()=>chooseReel(i);$('strip').append(b)
+ const im=new Image();im.src=i===0?deck.querySelector('img').src:'stills/'+k+'-sm.webp';im.alt='';b.append(im);b.onclick=()=>chooseReel(i);$('strip').append(b)
 });
 later('sound',()=>ambience(!audible));later('motion',()=>{motion=!motion;displayMotion()});
 later('prevReel',()=>chooseReel(active-1));later('nextReel',()=>chooseReel(active+1));
@@ -429,7 +435,30 @@ const fmt=(val,n=2)=>Number.isFinite(val)?val.toLocaleString('en-US',{minimumFra
 const dash=(name,clk,sign)=>{const key=document.createElement('span'),val=document.createElement('output');key.textContent=name;val.textContent=clk+' '+sign;$('hudClock').replaceChildren(key,val)};
 const seconds=(s)=>fmt(s,2);
 sector.add(new Option('Title sequence','0'));
-F.sections.forEach(s=>sector.add(new Option(s.title,String(s.first))));sector.add(new Option('End titles','7173'));
+sector.disabled=true;
+$('explain').textContent='Loading the flight record…';
+function attachRecord(){
+ F.sections=window.Flight.sections;
+ F.sections.forEach(s=>sector.add(new Option(s.title,String(s.first))));
+ sector.add(new Option('End titles','7173'));sector.disabled=false;
+ if(current==='theatre'&&dataMode)drawStats(frameNo);
+ if(current==='making'&&window.mountMaking)window.mountMaking(location.hash.split('/')[1]);
+}
+function retryRecord(){
+ const retry=document.createElement('button');
+ retry.type='button';retry.className='textlink';retry.textContent='Reload flight record';
+ retry.onclick=()=>{
+  const file=document.createElement('script');file.src=$('records').src;
+  file.onload=attachRecord;file.onerror=retryRecord;
+  $('explain').textContent='Loading the flight record…';document.head.append(file)
+ };
+ $('explain').replaceChildren(retry)
+}
+$('records').addEventListener('load',attachRecord);
+$('records').addEventListener('error',retryRecord);
+document.addEventListener('DOMContentLoaded',()=>{
+ if(current==='making'&&window.mountMaking&&F.sections)window.mountMaking(location.hash.split('/')[1])
+},{once:true});
 F.moments.forEach(([n,t])=>evs.add(new Option(stamp(n)+'   '+t,String(n))));
 sector.onchange=()=>{v.pause();go(Number(sector.value))};
 evs.onchange=()=>{if(evs.value){v.pause();go(Number(evs.value));evs.selectedIndex=0}};
@@ -468,6 +497,7 @@ function graph(series,n,field){
 }
 function drawStats(n){
  $('frameTime').textContent=precise(n);
+ if(!F.sections)return;
  const titles=n<288||n>=7173;
  const s=titles?null:F.sections[positionOf(F.sections,n,r=>r.first)],key=titles?(n<288?'start':'end'):s.key;
  if(key!==lastSection){
@@ -597,7 +627,7 @@ function route(){
  const nxt=['film','making','studies'].includes(key)?key:'film';
  flip(nxt);
  if(nxt==='studies')study(/^\d+$/.test(entry||'')?clamp(+entry-1,0,F.studies.length-1):0,false);
- if(nxt==='making'&&window.mountMaking)window.mountMaking(entry);
+ if(nxt==='making'&&F.sections&&window.mountMaking)window.mountMaking(entry);
  if(nxt==='film'){
   if(active<0)chooseReel(0,motion&&!limited);
   if(audible)ambience(true)
@@ -638,5 +668,8 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.target.closest('button').blur()});
 document.addEventListener('click',e=>{if(e.detail&&e.target.closest('button'))e.target.closest('button').blur()});
 window.addEventListener('pageshow',()=>{if(current==='film')displayMotion()});
+document.removeEventListener('click',queueStart);
 route();
-
+const queued=$(document.body.dataset.queued);
+if(queued&&current==='film'){queued.removeAttribute('aria-busy');queued.click()}
+delete document.body.dataset.queued;

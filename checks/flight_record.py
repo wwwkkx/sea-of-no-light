@@ -46,6 +46,9 @@ def validate():
     obj = DATASET
     browser = (DATA / "flight.js").read_text(encoding="utf-8")
     assert obj == json.loads(browser.split("=", 1)[1].strip().rstrip(";"))
+    html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    edit_list = html.split('<script id="filmIndex" type="application/json">', 1)[1].split("</script>", 1)[0]
+    assert json.loads(edit_list) == {k: v for k, v in obj.items() if k != "sections"}
     assert obj["fps"] == 24 and obj["frames"] == 8553
     assert [len(obj[k]) for k in ("chapters", "shots", "sections", "studies", "moments")] == [13, 51, 16, 23, 29]
     start = 288

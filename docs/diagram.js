@@ -104,6 +104,7 @@
   draw()
  }
  function pick(k,change=true){
+  if(!window.Flight?.sections||!window.Encounters||!window.Orbits)return;
   if(!Object.hasOwn(window.Encounters,k))k='jupiter';
   key=k;p=window.Encounters[k];span=p.span;
   if(change)history.replaceState(null,'','#making/'+k);
