@@ -39,9 +39,9 @@ function displayMotion(){
  if(inFilm() && motion && !document.hidden){reel.play().catch(()=>{});}else reel.pause();
  icon('motion',motion?'pause':'play');label('motion',motion?'Pause background':'Play background');
 }
-function chooseReel(i){
+function chooseReel(i,intro=false){
  i=(i+previews.length)%previews.length;
- if(active===i)return;
+ if(active===i&&!deck?.classList.contains('montage'))return;
  const [key,title,dx,w,focus,narrow,portrait]=previews[i];
  active=i;
  $('currentNo').textContent=pad(i+1);$('reelName').textContent=title;
@@ -51,9 +51,16 @@ function chooseReel(i){
  for(const [k,val] of Object.entries({'--offset':dx,'--width':w,'--focus':focus,'--focus-narrow':narrow,'--portrait':portrait}))wrap.style.setProperty(k,val);
  const pic=new Image();pic.alt='';pic.decoding='async';pic.src='stills/'+key+'.webp';
  const clip=document.createElement('video');clip.muted=clip.defaultMuted=true;clip.playsInline=true;
- clip.preload='none';clip.disablePictureInPicture=true;clip.src='reels/'+key+'.mp4';clip.loop=true;
+ clip.preload='none';clip.disablePictureInPicture=true;clip.src='reels/'+(intro?'first-look':key)+'.mp4';clip.loop=!intro;
+ if(intro){
+  wrap.classList.add('montage');
+  $('reelName').textContent='First look';
+  const settle=()=>{if(reel===clip)chooseReel(0)};
+  clip.addEventListener('ended',settle,{once:true});
+  clip.addEventListener('error',settle,{once:true});
+ }
  clip.addEventListener('playing',()=>{if(active===i)clip.classList.add('ready')});
- clip.addEventListener('timeupdate',()=>{if(clip.duration>0 && clip.currentTime>clip.duration-.7)clip.classList.remove('ready');else if(!clip.paused&&clip.currentTime<.8)clip.classList.add('ready')});
+ clip.addEventListener('timeupdate',()=>{if(!intro&&clip.duration>0 && clip.currentTime>clip.duration-.7)clip.classList.remove('ready');else if(!clip.paused&&clip.currentTime<.8)clip.classList.add('ready')});
  if(reel)reel.pause();
  const prev=deck;
  wrap.append(pic,clip);
@@ -119,7 +126,7 @@ later('indexB',drawer);later('toc',drawer);later('closeIndex',()=>dialog.close()
 qa('[data-index]').forEach(b=>b.onclick=()=>fillDrawer(b.dataset.index));
 function flip(view){
  current=view;document.body.dataset.view=view;
- $('mast').hidden=view==='theatre';
+ $('mast').hidden=view==='theatre'||view==='trailer';
  qa('.view').forEach(s=>s.hidden=s.id!==view);
  qa('nav a').forEach(l=>{if(l.hash==='#'+view)l.setAttribute('aria-current','page');else l.removeAttribute('aria-current')});
  menu(false);displayMotion();
@@ -138,11 +145,70 @@ function playActual(){
  const res=v.play();res?.catch(e=>{if(e.name==='NotAllowedError'){pendingPlay=false;updateTools()}else if(e.name!=='AbortError')reportPlayer()})
 }
 function toggle(){if(v.paused){pendingPlay=true;if(v.readyState>=1)playActual();else{v.play().catch(()=>{});$('loading').hidden=false}}else{pendingPlay=false;v.pause()}}
+// The source list is low to high. Let HLS choose a rendition unless the viewer picks one.
+const masterPlaylist='stream/sea.m3u8?v=uhd1';
+const quality=$('quality');
+let requestedHeight=0, firstFrameTimer, recovering=false;
+const resolution=h=>h===2160?'4K · 2160p':h+'p';
+const streams=[720,1080,2160];
 function showQuality(levels){
- $('quality').replaceChildren(new Option('Auto','-1'));
- for(let i=levels.length-1;i>=0;i--)$('quality').add(new Option(levels[i].height+'p',String(i)));
- $('quality').hidden=levels.length<2
+ quality.replaceChildren(new Option('Auto','0'));
+ for(const {height} of [...levels].reverse())quality.add(new Option(resolution(height),String(height)));
+ if(!levels.some(l=>l.height===requestedHeight))requestedHeight=0;
+ quality.value=String(requestedHeight);
+ quality.hidden=levels.length<2;
 }
+function refreshAuto(){
+ const height=v.videoHeight;
+ quality.options[0].textContent=height&&!requestedHeight?'Auto · '+(height===2160?'4K':height+'p'):'Auto';
+}
+function nativeQuality(){
+ const position=frameNo,play=pendingPlay||!v.paused;
+ if(newFrame<0)newFrame=position;
+ pendingPlay=play;
+ v.src=requestedHeight?'stream/'+requestedHeight+'/index.m3u8':masterPlaylist;
+ if(play)v.play().catch(()=>{});
+}
+function selectQuality(height){
+ requestedHeight=height;
+ if(playerSource==='local')return;
+ if(!playerSource||playerSource==='loading')return;
+ const selected=quality.querySelector('option[value="'+height+'"]');
+ if(!selected){
+  if(height===2160)note('4K is unavailable on this device. Using Auto.');
+  requestedHeight=0;
+ }
+ quality.value=String(requestedHeight);
+ refreshAuto();
+ if(playerSource==='native'){nativeQuality();return}
+ const h=playerSource,index=h.levels.findIndex(l=>l.height===requestedHeight);
+ h.capLevelToPlayerSize=index<0;
+ if(index>=0)h.autoLevelCapping=-1;
+ // A manual selection should be visible now, even while paused on a flight record.
+ if(index<0)h.nextLevel=-1;
+ else if(h.currentLevel!==index||h.autoLevelEnabled)h.currentLevel=index;
+}
+function fallBackFromUHD(){
+ if(requestedHeight!==2160||recovering||current!=='theatre')return false;
+ recovering=true;
+ clearTimeout(firstFrameTimer);
+ const wasPlaying=pendingPlay||!v.paused;
+ const at=newFrame>=0?newFrame:frameNo;
+ if(playerSource?.destroy)playerSource.destroy();
+ playerSource=null;pendingRetry=0;requestedHeight=0;videoOrigin=0;
+ v.removeAttribute('src');v.load();
+ newFrame=at;pendingPlay=wasPlaying;loadFeature();
+ note('4K playback stalled. Continuing on Auto.');
+ return true
+}
+function avoidLongStartup(){
+ clearTimeout(firstFrameTimer);
+ if(requestedHeight===2160 && current==='theatre'){
+  firstFrameTimer=setTimeout(()=>{if(v.readyState<3&&(pendingPlay||!v.paused))fallBackFromUHD()},18000);
+ }
+}
+quality.onchange=()=>{selectQuality(Number(quality.value));avoidLongStartup();showTransport()};
+v.addEventListener('resize',refreshAuto);
 function reportPlayer(){
  $('loading').hidden=true;
  $('warning').innerHTML='Playback interrupted. <button id="tryAgain">Retry</button> or <a href="https://github.com/wwwkkx/sea-of-no-light/releases/latest" target="_blank" rel="noopener">open downloads</a>.';
@@ -173,7 +239,7 @@ function prime(){
  warmed=true;
  const dir='stream/'+(initialLevel?'1080/':'720/');
  loadModule().catch(()=>{});
- for(const path of ['stream/sea.m3u8',dir+'index.m3u8',dir+'init.mp4',dir+'r000.m4s']){
+ for(const path of [masterPlaylist,dir+'index.m3u8',dir+'init.mp4',dir+'r000.m4s']){
   fetch(path,{priority:'low'}).then(r=>r.ok&&r.arrayBuffer()).catch(()=>{})
  }
 }
@@ -190,23 +256,45 @@ function loadFeature(){
  if(offline){
   v.src='../../Sea%20of%20No%20Light%20-%20International.mp4';playerSource='local';showQuality([]);return;
  }
- const hlsURL='stream/sea.m3u8';
+ const hlsURL=masterPlaylist;
+ function initNative(){
+  playerSource='native';showQuality(streams.map(height=>({height})));
+  nativeQuality();
+ }
  if(nativeStream()){
-  playerSource='native';v.src=hlsURL;showQuality([]);return;
+  initNative();return;
  }
  playerSource='loading';
  const init=()=>{
   if(!window.Hls||!Hls.isSupported()){
-   if(v.canPlayType('application/vnd.apple.mpegurl')){playerSource='native';v.src=hlsURL;showQuality([])}
+   if(v.canPlayType('application/vnd.apple.mpegurl'))initNative();
    else reportPlayer();
    return;
   }
   videoOrigin=2/FPS;
-  const h=playerSource=new Hls({startLevel:initialLevel,testBandwidth:false,startPosition:0,capLevelToPlayerSize:true,backBufferLength:18,maxBufferLength:22,maxBufferSize:42000000,enableWorker:true,abrEwmaDefaultEstimate:7200000});
-  h.on(Hls.Events.MANIFEST_PARSED,(_,payload)=>{showQuality(payload.levels);if(pendingPlay)playActual()});
-  h.on(Hls.Events.LEVEL_SWITCHED,(_,p)=>{const lv=h.levels[p.level];if(lv&&$('quality').options[0])$('quality').options[0].label='Auto · '+lv.height+'p'});
+  const h=playerSource=new Hls({startLevel:requestedHeight?streams.indexOf(requestedHeight):initialLevel,testBandwidth:false,startPosition:0,capLevelToPlayerSize:!requestedHeight,backBufferLength:12,maxBufferLength:16,maxMaxBufferLength:28,maxBufferSize:32000000,enableWorker:true,abrEwmaDefaultEstimate:7200000});
+  h.on(Hls.Events.MANIFEST_PARSED,(_,payload)=>{
+   const wanted=requestedHeight;
+   showQuality(payload.levels);
+   if(wanted&&!requestedHeight){h.startLevel=0;h.capLevelToPlayerSize=true;note('4K is unavailable on this device. Using Auto.')}
+   if(requestedHeight){
+    const level=h.levels.findIndex(l=>l.height===requestedHeight);
+    h.capLevelToPlayerSize=false;h.startLevel=level;h.loadLevel=level;
+   }
+   if(pendingPlay)playActual()
+  });
+  h.on(Hls.Events.LEVEL_SWITCHED,(_,event)=>{
+   refreshAuto();
+   // A recoverable network failure can return the player to adaptive mode.
+   if(h===playerSource&&requestedHeight&&h.autoLevelEnabled&&h.levels[event.level]?.height!==requestedHeight){
+    selectQuality(0);note('Playback switched to Auto to keep the film running.');
+   }
+  });
   h.on(Hls.Events.ERROR,(_,d)=>{
+   if(playerSource!==h)return;
+   if(requestedHeight===2160&&d.response?.code===404&&fallBackFromUHD())return;
    if(!d.fatal)return;
+   if(fallBackFromUHD())return;
    if(pendingRetry++<2){
     if(d.type===Hls.ErrorTypes.MEDIA_ERROR)h.recoverMediaError();
     else h.startLoad(Math.max(frameNo,newFrame,0)/FPS);
@@ -216,7 +304,7 @@ function loadFeature(){
  };
  if(window.Hls)init();else loadModule().then(init).catch(reportPlayer)
 }
-$('quality').onchange=()=>{if(typeof playerSource==='object'&&playerSource){const val=Number($('quality').value);playerSource.capLevelToPlayerSize=val===-1;playerSource.nextLevel=val}};
+
 function activatePending(){
  if(newFrame>=0 && v.readyState>=1){
   const n=newFrame;newFrame=-1;go(n);
@@ -224,6 +312,7 @@ function activatePending(){
  }
 }
 function go(n){
+ dismissEnd();
  n=clamp(Math.round(n),0,END);
  updateFrame(n);
  if(v.readyState<1){newFrame=n;return}
@@ -237,6 +326,7 @@ function updateTools(){
  showTransport()
 }
 function startScreen(at=0,instruments=false,play=true,historyMode='push'){
+ dismissEnd();
  if(current!=='theatre'){
   if(current==='making')resumeStory=scrollY;
   returnTo=current==='studies'?'#studies/'+(studyNo+1):current==='making'?'#making':'#film';
@@ -248,15 +338,17 @@ function startScreen(at=0,instruments=false,play=true,historyMode='push'){
  switchData(instruments,false);updateFrame(at);
  if(!play)v.pause();
  if(!playerSource)loadFeature();
+ if(requestedHeight===2160)avoidLongStartup();
  if(v.readyState>=1)activatePending();
  else if(play){v.play().catch(()=>{})}
  $('loading').hidden=v.readyState>=2;
  updateTools();
 }
 function leaveScreen(){
+ dismissEnd();clearTimeout(firstFrameTimer);
  v.pause();pendingPlay=false;newFrame=-1;
  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
- if(wasSound&&returnTo==='#film')ambience(true);
+ if(wasSound&&location.hash==='#film')ambience(true);
  wasSound=false;clearTimeout(resetWait);
 }
 function leave(){setLocation(returnTo,true);route()}
@@ -281,12 +373,12 @@ v.addEventListener('dblclick',fullscreen);
 $('screen').addEventListener('pointermove',showTransport);
 v.addEventListener('loadedmetadata',activatePending);
 v.addEventListener('canplay',()=>{$('loading').hidden=true;activatePending();if(pendingPlay&&v.paused&&!v.ended)playActual();updateTools()});
-v.addEventListener('waiting',()=>{clearTimeout(resetWait);resetWait=setTimeout(()=>{if(!v.paused&&v.readyState<3)$('loading').hidden=false},700)});
-v.addEventListener('error',()=>{if(playerSource==='local'||playerSource==='native')reportPlayer()});
+v.addEventListener('waiting',()=>{clearTimeout(resetWait);avoidLongStartup();resetWait=setTimeout(()=>{if(!v.paused&&v.readyState<3)$('loading').hidden=false},700)});
+v.addEventListener('error',()=>{if(playerSource==='local'||(playerSource==='native'&&!fallBackFromUHD()))reportPlayer()});
 v.addEventListener('volumechange',updateTools);
 v.addEventListener('play',()=>{pendingPlay=false;updateTools()});
-v.addEventListener('playing',()=>{$('loading').hidden=true;pendingRetry=0;updateTools()});
-v.addEventListener('pause',updateTools);v.addEventListener('ended',()=>{pendingPlay=false;updateFrame(END);updateTools()});
+v.addEventListener('playing',()=>{dismissEnd();clearTimeout(firstFrameTimer);$('loading').hidden=true;recovering=false;pendingRetry=0;updateTools();refreshAuto()});
+v.addEventListener('pause',updateTools);v.addEventListener('ended',finishFilm);
 function bookmark(){
  if(current==='theatre'&&dataMode&&v.paused&&!busySeek&&!v.seeking&&newFrame<0)setLocation('#flight/'+frameNo,true)
 }
@@ -430,12 +522,75 @@ for(const [cls,side] of [['.frame.a','a'],['.frame.b','b']]){
  document.querySelector(cls).onclick=()=>startScreen(F.studies[studyNo][side],true,false)
 }
 later('studyPlay',()=>startScreen(F.studies[studyNo].a,true,false));
+const previewPlayer=$('previewPlayer');
+let trailerTimeout,previewRestore=false;
+function revealPreviewControls(){
+ clearTimeout(trailerTimeout);
+ $('trailer').classList.remove('quiet');
+ if(!previewPlayer.paused)trailerTimeout=setTimeout(()=>{
+  if(!previewPlayer.paused)$('trailer').classList.add('quiet')
+ },2500);
+}
+function exitPreview(){
+ previewPlayer.pause();clearTimeout(trailerTimeout);
+ if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+ if(previewRestore&&location.hash==='#film')ambience(true);
+ previewRestore=false;
+}
+function showPreview(){
+ if(current!=='trailer'){previewRestore=audible;ambience(false)}
+ flip('trailer');scrollTo(0,0);$('previewEnd').hidden=true;
+ if(!previewPlayer.getAttribute('src'))previewPlayer.src='reels/trailer.mp4';
+ else previewPlayer.currentTime=0;
+ previewPlayer.controls=true;
+ previewPlayer.play().catch(()=>revealPreviewControls());revealPreviewControls();
+}
+previewPlayer.addEventListener('ended',()=>{
+ previewPlayer.controls=false;$('previewEnd').hidden=false;revealPreviewControls();
+});
+previewPlayer.addEventListener('play',revealPreviewControls);
+previewPlayer.addEventListener('pause',revealPreviewControls);
+$('trailer').addEventListener('pointermove',revealPreviewControls);
+$('trailer').addEventListener('pointerdown',revealPreviewControls);
+previewPlayer.addEventListener('error',()=>note('The trailer could not load. You can still play the full film.'));
+later('playTrailer',()=>{setLocation('#trailer');showPreview()});
+later('teaserReplay',showPreview);
+later('closeTrailer',()=>{setLocation('#film',true);route()});
+for(const id of ['teaserPlay','afterTeaser'])later(id,()=>{
+ exitPreview();setLocation('#watch/0',true);startScreen(0,false,true,'skip')
+});
+function dismissEnd(){
+ $('endcard').hidden=true;
+}
+function finishFilm(){
+ pendingPlay=false;updateFrame(END);updateTools();
+ if(!dataMode && current==='theatre'){
+  $('endcard').hidden=false;
+  $('screen').classList.remove('inactive');
+ }
+}
+later('endClose',leave);
+later('restartFilm',()=>{dismissEnd();startScreen(0)});
+later('watch4',()=>{
+ recovering=false;
+ if(!playerSource)requestedHeight=2160;
+ else if(playerSource!=='local')selectQuality(2160);
+ startScreen();setLocation('#watch/0/2160',true)
+});
+
 function route(){
  const hash=location.hash||'#film';activeHash=hash;
  const [key,entry]=hash.slice(1).split('/');
  if(dialog.open)dialog.close();
+ if(current==='trailer'&&key!=='trailer')exitPreview();
+ if(key==='trailer'){
+  if(current==='theatre')leaveScreen();
+  showPreview();return
+ }
  if(key==='flight'||key==='watch'){
   const at=/^\d+$/.test(entry||'')?clamp(+entry,0,END):key==='flight'?1440:0;
+  const force4k=key==='watch'&&hash.split('/')[2]==='2160';
+  if(force4k&&requestedHeight!==2160)selectQuality(2160);
   startScreen(at,key==='flight',key==='watch','skip');return;
  }
  if(current==='theatre')leaveScreen();
@@ -444,7 +599,7 @@ function route(){
  if(nxt==='studies')study(/^\d+$/.test(entry||'')?clamp(+entry-1,0,F.studies.length-1):0,false);
  if(nxt==='making'&&window.mountMaking)window.mountMaking(entry);
  if(nxt==='film'){
-  if(active<0)chooseReel(0);
+  if(active<0)chooseReel(0,motion&&!limited);
   if(audible)ambience(true)
  }else{a.pause();if(reel)reel.pause()}
  if(nxt==='making'&&['jupiter','uranus'].includes(entry))document.querySelector('.lab').scrollIntoView({block:'start'});
@@ -467,6 +622,7 @@ document.addEventListener('keydown',e=>{
  }
  if(e.target.closest('input,select,textarea,[contenteditable]'))return;
  if(current==='theatre'){
+  if(!$('endcard').hidden)return;
   if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
   else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(frameNo+(e.key==='ArrowRight'?120:-120))}
   else if(e.key===','||e.key==='.'){step(e.key===','?-1:1)}

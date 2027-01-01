@@ -6,7 +6,7 @@
 
 Earth, 2099. A distress call arrives on a beam of light from beyond the Kuiper belt. The serial number belongs to Seven, the last ship on Earth. It has been in storage for thirty years.
 
-**[Watch the film](https://wwwkkx.github.io/sea-of-no-light/)** · [Download in 4K](https://github.com/wwwkkx/sea-of-no-light/releases/latest) · [Film one-sheet](https://wwwkkx.github.io/sea-of-no-light/press/Sea.of.No.Light.pdf) · [Read the prompts](PROMPTS.md) · [Production notes](MAKING.md)
+**[Watch the film](https://wwwkkx.github.io/sea-of-no-light/)** · [Play in 4K](https://wwwkkx.github.io/sea-of-no-light/#watch/0/2160) · [41-second trailer](https://wwwkkx.github.io/sea-of-no-light/#trailer) · [Download in 4K](https://github.com/wwwkkx/sea-of-no-light/releases/latest) · [Film one-sheet](https://wwwkkx.github.io/sea-of-no-light/press/Sea.of.No.Light.pdf) · [Read the prompts](PROMPTS.md) · [Production notes](MAKING.md)
 
 ## Three ways into the work
 

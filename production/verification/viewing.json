@@ -87,6 +87,30 @@
           "nb_frames": "16707"
         }
       ]
+    },
+    "2160": {
+      "fragments": 90,
+      "streams": [
+        {
+          "codec_name": "h264",
+          "profile": "High",
+          "width": 3840,
+          "height": 2160,
+          "color_space": "bt709",
+          "avg_frame_rate": "24/1",
+          "duration": "356.375000",
+          "nb_frames": "8553"
+        },
+        {
+          "codec_name": "aac",
+          "profile": "LC",
+          "sample_rate": "48000",
+          "channels": 2,
+          "avg_frame_rate": "0/0",
+          "duration": "356.375000",
+          "nb_frames": "16707"
+        }
+      ]
     }
   }
 }

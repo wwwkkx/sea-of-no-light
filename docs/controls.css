@@ -33,3 +33,94 @@
 @media(max-width:420px){#getFilm{font-size:12px}.tagline{gap:9px}#hoverstamp{width:120px}.frame{padding:3px 7px}}
 @media(pointer:coarse){.trend:before,.trend:after{display:none!important}}
 
+
+/* Film premiere, trailer and after-screening links */
+#hero{max-width:none}
+#hero .actions,.creditsMenu .actions{gap:14px}
+#hero .actions{margin-top:clamp(20px,3.4vh,44px)}
+.trailerButton{background:rgba(7,10,14,.36);color:var(--white);border:1px solid #fff6;box-shadow:none;backdrop-filter:blur(8px)}
+.trailerButton svg{width:21px}
+.trailerButton span{color:#e5e3df;border-color:#fff4}
+.trailerButton:hover{background:#2b2c2ddd;border-color:var(--bronze)}
+.filmLinks{margin-top:13px;display:flex;align-items:center;gap:clamp(14px,1.8vw,36px);font-size:clamp(12px,.94vw,16px);color:#d6d6d6;font-weight:550}
+.filmLinks>*{display:inline-flex;align-items:center;gap:8px;min-height:35px;white-space:nowrap}
+.filmLinks svg{width:16px;height:16px;color:var(--bronze)}
+.filmLinks a:hover,.filmLinks button:hover,.trailerBar button:hover,#endClose:hover{color:var(--bronze)}
+.filmLinks #watch4 svg{width:12px}
+body[data-view=trailer]{overflow:hidden}
+#trailer{position:relative;background:black;height:100vh;height:100dvh}
+#previewPlayer{display:block;width:100%;height:100%;object-fit:contain}
+.trailerBar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:clamp(16px,3vw,40px) var(--x) 5vh;background:linear-gradient(#000c,transparent);pointer-events:none;transition:opacity .35s;font-size:14px}
+.trailerBar button{pointer-events:auto;min-height:40px;font-weight:600}
+.trailerBar span{font:12px var(--mono);letter-spacing:.17em;text-transform:uppercase;color:#ddd;position:absolute;left:50%;transform:translateX(-50%)}
+#trailer.quiet .trailerBar:not(:focus-within){opacity:0}
+#trailer.quiet .trailerBar button:not(:focus){pointer-events:none}
+.creditsMenu{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;flex-direction:column;background:linear-gradient(90deg,#010304f7,#04070bc7 39%,#03050728 90%),linear-gradient(180deg,#0003,#0006),url(stills/ship.webp) 62% 44%/cover;z-index:5;padding:4vh var(--x);cursor:auto;isolation:isolate;overflow:auto}
+.creditsMenu h2{font-size:clamp(34px,5vw,100px);letter-spacing:-.025em;line-height:1.17;margin-top:22px;max-width:13ch;text-wrap:balance}
+.creditsMenu p{margin-top:16px;max-width:40ch;color:#dedddb;font-size:clamp(14px,1.2vw,21px);line-height:1.65}
+.creditsMenu .actions{gap:clamp(16px,2.2vw,38px);flex-wrap:wrap;margin:clamp(20px,4vh,42px) 0}
+.creditsMenu .primary{display:inline-flex;justify-content:center;align-items:center}
+.creditsMenu .textlink{font-size:14px;display:flex;align-items:center;gap:9px;margin:0;line-height:1.45;min-height:36px}
+#restartFilm{font-size:13px;color:#ddd}
+#restartFilm:hover{color:white}
+#endClose{position:absolute;right:4vw;top:4vh;width:40px;height:40px}
+#previewEnd{background-image:linear-gradient(90deg,#010304f5,#04070b9c 40%,transparent 85%),linear-gradient(180deg,#0006,#0005),url(stills/umbra.webp)}
+#previewEnd h2{max-width:17ch;letter-spacing:.015em}
+#trailer:has(#previewEnd:not([hidden])) .trailerBar{z-index:6}
+#trailer:has(#previewEnd:not([hidden])) .trailerBar>*:not(#closeTrailer){visibility:hidden}
+#screen:has(#endcard:not([hidden])) .oplayer{display:none}
+#quality{min-width:65px;max-width:142px;color:#f8f7f3;line-height:1.4;cursor:pointer}
+#quality option{background:#111519}
+#quality:focus-visible{outline-offset:0}
+@media(min-width:801px) and (max-height:760px){
+ #hero{padding-bottom:28px}
+ #hero h1{font-size:clamp(64px,min(8vw,12vh),92px);margin:16px 0}
+ #hero .actions{margin-top:19px}
+ .filmLinks{margin-top:9px}
+}
+@media(max-width:800px),(max-aspect-ratio:1/1){
+ .creditsMenu h2{font-size:clamp(34px,8vw,58px)}
+ #quality{min-width:56px;max-width:118px}
+}
+@media(max-width:640px){
+ #hero{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+ #hero .actions{gap:10px;flex-wrap:nowrap;margin-top:19px}
+ #hero .primary{min-height:48px;padding:0 clamp(14px,4.4vw,22px);gap:8px}
+ #hero .primary svg{width:16px}
+ #hero .trailerButton span{display:none}
+ .filmLinks{margin-top:9px;gap:15px;font-size:12px}
+ .filmLinks>*{gap:5px}
+ .filmLinks svg{width:14px}
+ .trailerBar span{display:none}
+ .creditsMenu .actions{gap:18px}
+ .creditsMenu .textlink{font-size:13px}
+ #quality{font-size:12px}
+}
+@media(max-width:640px) and (max-height:740px){
+ #hero{padding-bottom:calc(123px + env(safe-area-inset-bottom))}
+ #hero .actions{margin-top:14px}
+ #hero h1{font-size:clamp(39px,min(13vw,7.4vh),55px);margin:10px 0}
+ #hero>p{font-size:13px}
+ .filmLinks{margin-top:4px}
+ .filmfooter{bottom:calc(15px + env(safe-area-inset-bottom))}
+}
+@media(max-width:385px){
+ #hero .primary span{display:none}
+ .filmLinks{font-size:11px;gap:13px}
+ .filmLinks svg{display:none}
+ #quality{width:76px}
+}
+@media(max-height:580px) and (orientation:landscape){
+ #hero{padding:42px var(--x) 50px}
+ #hero h1{font-size:clamp(38px,11vh,54px);margin:10px 0}
+ #hero .actions{margin-top:12px}
+ #hero .primary{min-height:38px}
+ .filmLinks{margin-top:3px}
+ .filmLinks>*{min-height:28px}
+ .creditsMenu{padding-block:14px}
+ .creditsMenu h2{font-size:34px;margin-top:10px}
+ .creditsMenu p{margin-top:8px}
+ .creditsMenu .actions{margin:12px 0}
+ .creditsMenu .primary{min-height:40px}
+ .creditsMenu .kicker{display:none}
+}
