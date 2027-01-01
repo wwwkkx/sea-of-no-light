@@ -152,6 +152,35 @@ function reportPlayer(){
   $('warning').hidden=true;newFrame=frameNo;pendingPlay=true;loadFeature()
  }
 }
+// Warm only the small bootstrap files on a normal network. No player runs offscreen.
+const connection=navigator.connection;
+const limited=connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);
+const initialLevel=!limited&&innerWidth>=1180&&(connection?.downlink??8)>=6?1:0;
+let warmed=false,hlsModule;
+function loadModule(){
+ if(window.Hls)return Promise.resolve();
+ if(!hlsModule)hlsModule=new Promise((resolve,reject)=>{
+  const s=document.createElement('script');s.src='lib/hls.min.js';s.onload=resolve;
+  s.onerror=()=>{s.remove();hlsModule=null;reject(new Error('Cannot load HLS'))};document.head.append(s)
+ });
+ return hlsModule
+}
+function nativeStream(){
+ return v.canPlayType('application/vnd.apple.mpegurl') && (!window.MediaSource||/Apple/i.test(navigator.vendor))
+}
+function prime(){
+ if(warmed||offline||limited||playerSource||document.hidden||nativeStream()||!window.MediaSource)return;
+ warmed=true;
+ const dir='stream/'+(initialLevel?'1080/':'720/');
+ loadModule().catch(()=>{});
+ for(const path of ['stream/sea.m3u8',dir+'index.m3u8',dir+'init.mp4',dir+'r000.m4s']){
+  fetch(path,{priority:'low'}).then(r=>r.ok&&r.arrayBuffer()).catch(()=>{})
+ }
+}
+for(const button of [$('watch'),$('indexB'),document.querySelector('nav a[href="#flight"]')].filter(Boolean)){
+ button.addEventListener('pointerenter',prime,{once:true});button.addEventListener('focus',prime,{once:true})
+}
+window.addEventListener('load',()=>{if(inFilm()&&!md.matches)setTimeout(prime,550)},{once:true});
 function loadFeature(){
  if(playerSource)return;
  $('warning').hidden=true;
@@ -159,7 +188,7 @@ function loadFeature(){
   v.src='../../Sea%20of%20No%20Light%20-%20International.mp4';playerSource='local';showQuality([]);return;
  }
  const hlsURL='stream/sea.m3u8';
- if(v.canPlayType('application/vnd.apple.mpegurl') && (!window.MediaSource||/Apple/i.test(navigator.vendor))){
+ if(nativeStream()){
   playerSource='native';v.src=hlsURL;showQuality([]);return;
  }
  playerSource='loading';
@@ -170,7 +199,7 @@ function loadFeature(){
    return;
   }
   videoOrigin=2/FPS;
-  const h=playerSource=new Hls({startLevel:-1,startPosition:0,capLevelToPlayerSize:true,backBufferLength:18,maxBufferLength:22,maxBufferSize:42000000,enableWorker:true,abrEwmaDefaultEstimate:7200000});
+  const h=playerSource=new Hls({startLevel:initialLevel,testBandwidth:false,startPosition:0,capLevelToPlayerSize:true,backBufferLength:18,maxBufferLength:22,maxBufferSize:42000000,enableWorker:true,abrEwmaDefaultEstimate:7200000});
   h.on(Hls.Events.MANIFEST_PARSED,(_,payload)=>{showQuality(payload.levels);if(pendingPlay)playActual()});
   h.on(Hls.Events.LEVEL_SWITCHED,(_,p)=>{const lv=h.levels[p.level];if(lv&&$('quality').options[0])$('quality').options[0].label='Auto · '+lv.height+'p'});
   h.on(Hls.Events.ERROR,(_,d)=>{
@@ -182,9 +211,7 @@ function loadFeature(){
   });
   h.attachMedia(v);h.loadSource(hlsURL);
  };
- if(window.Hls)init();else{
-  const s=document.createElement('script');s.src='lib/hls.min.js';s.onload=init;s.onerror=reportPlayer;document.head.append(s)
- }
+ if(window.Hls)init();else loadModule().then(init).catch(reportPlayer)
 }
 $('quality').onchange=()=>{if(typeof playerSource==='object'&&playerSource){const val=Number($('quality').value);playerSource.capLevelToPlayerSize=val===-1;playerSource.nextLevel=val}};
 function activatePending(){
