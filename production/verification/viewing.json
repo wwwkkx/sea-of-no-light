@@ -1,0 +1,92 @@
+{
+  "asset": "Sea.of.No.Light.2160p.mp4",
+  "bytes": 924929200,
+  "sha256": "ee13c18996cbad5282e8281105ae3798dfcec1e665b870a140647691551f502f",
+  "streams": [
+    {
+      "codec_name": "h264",
+      "profile": "High",
+      "width": 3840,
+      "height": 2160,
+      "color_space": "bt709",
+      "avg_frame_rate": "24/1",
+      "duration": "356.375000",
+      "nb_frames": "8553"
+    },
+    {
+      "codec_name": "aac",
+      "profile": "LC",
+      "sample_rate": "48000",
+      "channels": 2,
+      "avg_frame_rate": "0/0",
+      "duration": "356.375000",
+      "nb_frames": "16707"
+    }
+  ],
+  "fullDecode": {
+    "editMaster": {
+      "frame": "8553",
+      "out_time": "00:05:56.375000",
+      "dup_frames": "0",
+      "drop_frames": "0",
+      "progress": "end"
+    },
+    "publicMP4": {
+      "frame": "8553",
+      "out_time": "00:05:56.375000",
+      "dup_frames": "0",
+      "drop_frames": "0",
+      "progress": "end"
+    }
+  },
+  "webRenditions": {
+    "720": {
+      "fragments": 90,
+      "streams": [
+        {
+          "codec_name": "h264",
+          "profile": "High",
+          "width": 1280,
+          "height": 720,
+          "color_space": "bt709",
+          "avg_frame_rate": "24/1",
+          "duration": "356.375000",
+          "nb_frames": "8553"
+        },
+        {
+          "codec_name": "aac",
+          "profile": "LC",
+          "sample_rate": "48000",
+          "channels": 2,
+          "avg_frame_rate": "0/0",
+          "duration": "356.375000",
+          "nb_frames": "16707"
+        }
+      ]
+    },
+    "1080": {
+      "fragments": 90,
+      "streams": [
+        {
+          "codec_name": "h264",
+          "profile": "High",
+          "width": 1920,
+          "height": 1080,
+          "color_space": "bt709",
+          "avg_frame_rate": "24/1",
+          "duration": "356.375000",
+          "nb_frames": "8553"
+        },
+        {
+          "codec_name": "aac",
+          "profile": "LC",
+          "sample_rate": "48000",
+          "channels": 2,
+          "avg_frame_rate": "0/0",
+          "duration": "356.375000",
+          "nb_frames": "16707"
+        }
+      ]
+    }
+  }
+}

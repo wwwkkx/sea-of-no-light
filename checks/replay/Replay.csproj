@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <NoWarn>$(NoWarn);0649</NoWarn>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <Solar>../../engine/Assets/Solar</Solar>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Solar)/Flight/Core/FlightState.cs" Link="Solar/Flight/Core/FlightState.cs"/>
+    <Compile Include="$(Solar)/Flight/Core/PlanetGrid.cs" Link="Solar/Flight/Core/PlanetGrid.cs"/>
+    <Compile Include="$(Solar)/Deep/AssistData.cs" Link="Solar/Deep/AssistData.cs"/>
+    <Compile Include="$(Solar)/Deep/Flyby.cs" Link="Solar/Deep/Flyby.cs"/>
+    <Compile Include="$(Solar)/Deep/Ellis.cs" Link="Solar/Deep/Ellis.cs"/>
+    <Compile Include="$(Solar)/Deep/TidalResponse.cs" Link="Solar/Deep/TidalResponse.cs"/>
+    <Compile Include="$(Solar)/Launch/LaunchTrajectory.cs" Link="Solar/Launch/LaunchTrajectory.cs"/>
+    <Compile Include="$(Solar)/Launch/LaunchDeparture.cs" Link="Solar/Launch/LaunchDeparture.cs"/>
+    <Compile Include="$(Solar)/Launch/RangeSolver.cs" Link="Solar/Launch/RangeSolver.cs"/>
+    <Compile Include="$(Solar)/Launch/ArrayResponse.cs" Link="Solar/Launch/ArrayResponse.cs"/>
+  </ItemGroup>
+</Project>

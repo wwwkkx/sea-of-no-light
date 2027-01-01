@@ -1,0 +1,331 @@
+#version 430
+// Trench frame in metres, y up; xyz = velocity in m/s, w = excess T [K].
+// Q stores excess vapour, condensate, atomised spray, entrained dust (g/m3).
+// Reduced, low Mach mixture downstream of the impingement plate. No attempt
+// is made to resolve the compressible chemistry inside an engine bell.
+layout(local_size_x=8,local_size_y=4,local_size_z=4) in;
+layout(binding=0) uniform sampler3D V;
+layout(binding=1) uniform sampler3D Q;
+layout(binding=2) uniform sampler3D VP;
+layout(binding=3) uniform sampler3D QP;
+layout(binding=4) uniform sampler3D B;
+layout(binding=5) uniform sampler3D P;
+layout(rgba16f,binding=0) uniform writeonly image3D vOut;
+layout(rgba16f,binding=1) uniform writeonly image3D qOut;
+layout(r16f,binding=2) uniform writeonly image3D dOut;
+layout(r16f,binding=3) uniform writeonly image3D pOut;
+layout(binding=1,std430) buffer Outgoing { uint encoded[]; };
+uniform ivec3 origin;
+layout(binding=0,std430) buffer Sums { float groups[]; };
+uniform vec4 timeStep; // seconds, dt, m per cell, normalization of condensed mass
+uniform vec4 source;   // feed, evaporating water, scalar exhaust impulse, clear
+uniform vec4 meteo;    // mean crosswind in trench coordinates, ambient T
+uniform vec4 phase;    // equivalent liquid mass, dust, spray, optics
+#define T timeStep.x
+#define dt timeStep.y
+#define H timeStep.z
+#define SZ textureSize(V,0)
+#define cell (ivec3(gl_GlobalInvocationID)+origin)
+#define point (vec3(cell)+.5)
+#define pos ((point-vec3(SZ)*vec3(.5,0,.5))*H)
+const ivec3 ix=ivec3(1,0,0), iy=ivec3(0,1,0), iz=ivec3(0,0,1);
+#define fetch(t,i) texelFetch(t,clamp(i,ivec3(0),SZ-1),0)
+#define read3(t,p) textureLod(t,(p)/vec3(SZ),0.)
+float bell(float v){return exp(-.5*v*v);}
+float sat(float v){return clamp(v,0.,1.);}
+float g3(vec3 d){return exp(-.5*dot(d,d));}
+vec3 initial(vec3 p){
+    float l=smoothstep(0.,34.,p.y);
+    return mix(.59,1.,l)*meteo.xyz+
+      vec3(.48*sin(p.z*.044+p.y*.095),0,.32*sin(.041*p.x+p.y*.061))
+#ifdef FINE
+      // Horizontal crosswind shear. Each component varies in coordinates
+      // transverse to that component, so the perturbation has zero divergence.
+      +vec3(.93*cos(.147*p.z-.113*p.y),0,.74*cos(.126*p.x+.19*p.y))
+#endif
+      ;
+}
+vec4 ambient(vec3 p){return vec4(initial(p),0);}
+float wall(vec3 p){
+    // Raised cheeks narrowing the deflector. Open above the abutment.
+    return (1.-smoothstep(14.,20.,abs(p.x)))*(1.-smoothstep(5.,8.,p.y))*
+            smoothstep(5.4,7.4,abs(p.z))*(1.-smoothstep(8.,11.,abs(p.z)));
+}
+vec3 backtrace(vec3 p){
+    vec3 a=read3(V,p).xyz;
+    vec3 halfway=p-.5*dt*a/H;
+    return p-dt*read3(V,halfway).xyz/H;
+}
+void reset(){
+    imageStore(vOut,cell,ambient(pos));
+    imageStore(qOut,cell,vec4(0));
+    imageStore(pOut,cell,vec4(0));
+    imageStore(dOut,cell,vec4(0));
+}
+void predictor(){
+    vec3 back=backtrace(point);
+    imageStore(vOut,cell,read3(V,back));
+    imageStore(qOut,cell,read3(Q,back));
+}
+// A single flux belongs to both cells sharing a face. Keep water mass
+// conservative even where a flared gas source has nonzero divergence.
+vec4 wetFlux(ivec3 a,ivec3 axis){
+    ivec3 b=a+axis;
+    if(a.y<0)return vec4(0);
+    float velocity=.5*dot((fetch(V,a).xyz+fetch(V,b).xyz),vec3(axis));
+    float c=velocity*dt/H;
+    ivec3 from=c<0.?b:a;
+    ivec3 direction=c<0.?-axis:axis;
+    vec4 x=fetch(Q,from);
+    vec4 l=x-fetch(Q,from-direction),r=fetch(Q,from+direction)-x;
+    vec4 slope=.5*(sign(l)+sign(r))*min(abs(l),abs(r));
+    return c*max(x+.43*(1.-abs(c))*slope,0.);
+}
+vec4 fluxDiff(ivec3 axis){return wetFlux(cell,axis)-wetFlux(cell-axis,axis);}
+void correct(){
+    vec3 p=pos;
+    vec4 pv=fetch(VP,cell),pq=fetch(QP,cell);
+    vec3 forward=point+dt*pv.xyz/H;
+    vec4 v=pv+.46*(fetch(V,cell)-read3(VP,forward));
+    vec4 q=max(vec4(0),fetch(Q,cell)-fluxDiff(ix)-fluxDiff(iy)-fluxDiff(iz));
+    // Monotonic MacCormack limiter over all eight donor cells.
+    ivec3 lo=ivec3(floor(backtrace(point)-.5));
+    vec4 vl=pv,vh=pv,ql=pq,qh=pq;
+    for(int k=0;k<8;k++){
+        ivec3 id=lo+ivec3(k&1,(k>>1)&1,k>>2);
+        vec4 va=fetch(V,id),qa=fetch(Q,id);
+        vl=min(vl,va);vh=max(vh,va);ql=min(ql,qa);qh=max(qh,qa);
+    }
+    v=clamp(v,vl,vh);
+    float side=sign(p.x);
+    float impulse=max(0.,source.z);
+    float jet=sqrt(impulse)*(1.-smoothstep(145.,250.,source.w));
+    float x=abs(p.x);
+    float r=length(p.xz);
+    if(x<46. && abs(p.z)<28. && p.y<35.){
+        // Independent fluctuations for the port/starboard trench exits.
+        float t=3.22*T-1.73*side+.114*x;
+        float eddy=.56*sin(t)+.27*sin(2.31*t)+.17*sin(5.74*t-1.);
+        vec3 d=vec3(x-9.7,p.y-4.1-.76*eddy,p.z-.84*sin(2.67*t));
+        vec3 sig=vec3(4.1,2.16,3.38);
+        float emit=g3(d/sig);
+#ifdef FINE
+        // Resolve separate momentum lobes where the pairs of spray sheets
+        // meet the deflector. Associated mass fractions sum to one. The
+        // speed and direction vary across the spillway as well as in time.
+        float transit=T-(x-9.7)/48.;
+        float lag=(side<0.?4.381:3.562)*transit+side*.729;
+        float gate=sin(lag+.71*sin(2.27*lag))*.53+.47*sin(3.17*lag+.34*side);
+        float bank=sin(.91*lag+.86*side)*.72+.28*cos(3.61*lag-1.11*side);
+        float wash=sin(.62*p.z+.52*p.y-lag*1.81)*cos(.44*p.y-1.31*lag-.19*x);
+        vec3 span=vec3(3.98,1.68,1.86);
+        vec3 axis=vec3(.31*bank,.54*gate,.86*bank);
+        vec3 port=(d-vec3(.7,.76*bank,3.18)-axis)/span;
+        vec3 star=(d-vec3(-.53,-.55*gate,-3.21)-axis)/span;
+        vec3 main=(d-vec3(0,.4,.38*gate)+axis)/span;
+        float ratio=15.74961*sig.x*sig.y*sig.z/(15.74961*span.x*span.y*span.z);
+        emit=.18*emit+.82*ratio*((.289+.076*gate)*g3(port)+
+                (.289-.076*gate)*g3(star)+.422*g3(main));
+#endif
+        // Two truncated Gaussian outlets. One tonne = 10^6 g.
+        float inj=emit*1000./(2.*15.74961*sig.x*sig.y*sig.z*.963);
+        q.x+=dt*inj*source.y;
+        q.z+=dt*inj*(source.x-source.y)*(.009+.067*jet);
+        float off=sin(.42*x-t*1.56+p.y*.39)*cos(.269*p.z-.873*t);
+        float spray=bell((x-16.)/9.)*bell((abs(p.z)-5.)/2.21)*bell((p.y-2.6)/1.8);
+        q.z+=dt*.018*source.x*spray/1.9;
+        float flow=g3(vec3(d.x/7.,d.y/3.14,d.z/4.24));
+        vec3 push=vec3(side*(58.+4.7*eddy+2.31*off),
+                       9.+7.3*eddy+4.31*off+.61*max(0.,x-12.),
+                       5.12*sin(t*1.17)+.67*p.z+3.13*off);
+#ifdef FINE
+        float shear=tanh((p.z-.81*bank)*.52);
+        float lower=bell((p.y-2.71)/1.78);
+        float spread=clamp((x-7.4)/11.,0.,1.);
+        push+=vec3(side*(6.8*bank+5.7*wash-4.86*shear*gate),
+                   6.21+7.88*gate+6.20*wash+6.61*bank*shear-5.14*lower,
+                   7.31*bank-4.88*wash+shear*(4.82+4.41*spread));
+        // A hotter core rides over a denser, low speed wall jet.
+        push.y+=1.76*max(0.,p.y-3.)*spread;
+        flow*=max(.21,1.+.38*shear*bank+.29*wash);
+#endif
+        float relax=1.-exp(-dt*24.8*flow*jet);
+        v.xyz=mix(v.xyz,push*jet,relax);
+        v.w+=dt*455.*flow*impulse;
+        // Evaporation draws heat. The latent energy of the liquid already
+        // vaporized on the plate was charged by the 80 Hz range solver.
+        v.w-=min(v.w,.033*q.z*dt);
+    }
+    // Condensation after saturation and finite-rate cooling. Ambient RH is
+    // fitted, not a weather observation. Visible water is the liquid phase.
+    v.w*=exp(-dt*(.176+.012*length(v.xyz)+.0026*max(0.,v.w)));
+    float c=clamp(v.w+meteo.w-273.15,-10.,96.);
+    float satG=216.7*6.112*exp(17.62*c/(243.12+c))/(273.15+c);
+    float excess=q.x+6.66-satG;
+    float change=excess>0.?min(q.x,excess*(1.-exp(-dt*3.4))):
+                           max(-q.y,excess*(1.-exp(-dt*.073)));
+    q.x-=change;
+    q.y+=change;
+    // Effective entrainment of dry air redistributes some latent heat.
+    v.w=clamp(v.w+.38*change,0.,190.);
+    q.xy*=exp(-dt*vec2(.023,.037));
+    q.z*=exp(-dt*(.74+1.1*bell(p.y/2.7)));
+    q.w*=exp(-dt*.312);
+    float surface=bell(p.y/3.4)*smoothstep(19.,51.,r)*(1.-smoothstep(105.,210.,r));
+    q.w+=dt*.33*surface*smoothstep(11.,31.,length(v.xz));
+    float buoy=9.81*(v.w/(290.+v.w)+.00049*q.x-.00081*(q.y+q.z));
+    v.y+=dt*clamp(buoy,-2.4,4.6);
+    // Aerodynamic loss to the unresolved phase and floor stress.
+    vec3 wind=initial(p);
+    vec3 slip=v.xyz-wind;
+    v.xyz=wind+slip*exp(-dt*(.027+.00335*length(slip)+.284*bell(p.y/1.31)));
+    float boundary=1.-smoothstep(.0,2.75,min(min(point.x,float(SZ.x)-point.x),
+                         min(min(point.z,float(SZ.z)-point.z),float(SZ.y)-point.y)));
+    float block=wall(p);
+    q*=1.-max(boundary,block);
+    v=mix(v,ambient(p),boundary);
+    v.xyz*=1.-block;
+    if(cell.y==0)v.y=max(v.y,0.);
+    imageStore(vOut,cell,v);
+    imageStore(qOut,cell,max(q,0.));
+}
+vec3 curlAt(ivec3 q){
+    vec3 dx=fetch(V,q+ix).xyz-fetch(V,q-ix).xyz;
+    vec3 dy=fetch(V,q+iy).xyz-fetch(V,q-iy).xyz;
+    vec3 dz=fetch(V,q+iz).xyz-fetch(V,q-iz).xyz;
+    return vec3(dy.z-dz.y,dz.x-dx.z,dx.y-dy.x)*(.5/H);
+}
+void divergence(){
+    ivec3 q=cell;
+    vec3 f=fetch(V,q).xyz;
+    float div=fetch(V,q+ix).x-fetch(V,q-ix).x+
+              fetch(V,q+iy).y-(q.y==0?-f.y:fetch(V,q-iy).y)+
+              fetch(V,q+iz).z-fetch(V,q-iz).z;
+    float plume=source.z*exp(-.5*dot(pos/vec3(9,4,5),pos/vec3(9,4,5)));
+    float rhs=.5*div-min(6.,5.94*plume);
+    imageStore(dOut,q,vec4(rhs));
+}
+void project(){
+    ivec3 q=cell;
+    float u=fetch(P,q-ix).x+fetch(P,q+ix).x+fetch(P,q-iy).x+
+            fetch(P,q+iy).x+fetch(P,q-iz).x+fetch(P,q+iz).x;
+    float v=(u-fetch(B,q).x)/6.;
+    imageStore(pOut,q,vec4(mix(fetch(P,q).x,v,.92)));
+}
+void subtractGradient(){
+    ivec3 q=cell;
+    vec4 v=fetch(V,q);
+    vec3 g=vec3(fetch(P,q+ix).x-fetch(P,q-ix).x,fetch(P,q+iy).x-fetch(P,q-iy).x,
+                fetch(P,q+iz).x-fetch(P,q-iz).x);
+    // Curl confinement resupplies the small vortices lost by advection.
+    if(dot(v.xyz,v.xyz)>6.25){
+        vec3 w=curlAt(q);
+        vec3 n=vec3(length(curlAt(q+ix))-length(curlAt(q-ix)),
+                    length(curlAt(q+iy))-length(curlAt(q-iy)),
+                    length(curlAt(q+iz))-length(curlAt(q-iz)));
+        n*=inversesqrt(1.e-5+dot(n,n));
+#ifdef FINE
+        // Bounded, scale-dependent vorticity confinement at the sheet
+        // edges. Leave the ambient wind and stagnant cells undisturbed.
+        float spin=length(w);
+        float gain=1.46/(1.+.029*spin);
+        v.xyz+=dt*H*gain*cross(n,w);
+#else
+        v.xyz+=dt*H*.73*cross(n,w);
+#endif
+    }
+    v.xyz-=.5*g;
+    v.xyz=clamp(v.xyz,vec3(-68,-29,-44),vec3(68,44,44));
+    float sumV=dot(abs(v.xyz),vec3(1));
+    v.xyz*=min(1.,.79*H/max(.00001,dt*sumV));
+    if(q.y==0)v.y=max(v.y,0.);
+    v.xyz*=1.-wall(pos);
+    imageStore(vOut,q,v);
+}
+shared float localMass[128];
+float cloud(vec4 q,vec4 v){
+    // Keep a small fraction of the vapour in the cold unresolved
+    // mixing layer. Charge its mass to the retained-water budget.
+    return q.y+.224*q.x/(1.+.024*v.w);
+}
+void sumGroups(){
+    uint a=gl_LocalInvocationIndex;
+    localMass[a]=cloud(fetch(Q,cell),fetch(V,cell));
+    barrier();
+    for(uint n=64;n>0;n/=2){
+        if(a<n)localMass[a]+=localMass[a+n];
+        barrier();
+    }
+    if(a==0){
+        uvec3 i=gl_WorkGroupID;
+        groups[i.x+gl_NumWorkGroups.x*(i.y+i.z*gl_NumWorkGroups.y)]=localMass[0];
+    }
+}
+float density(ivec3 p){
+    vec4 q=fetch(Q,p);
+    // Approximate Mie extinction [1/m], g/m3 for each liquid population.
+    return phase.w*(.132*cloud(q,fetch(V,p))*timeStep.w+.031*q.z+.065*q.w);
+}
+#ifdef FINE
+float localDensity(vec3 q){
+    vec4 m=read3(Q,q);
+    return .132*cloud(m,read3(V,q))*timeStep.w+.031*m.z+.065*m.w;
+}
+// Integrate extinction over actual metre intervals. Opaque inner volumes
+// can terminate early. Three directions sample the extensive fire column,
+// five directions the sky. Sunlight itself is below the horizon at liftoff.
+float incident(vec3 direction,float distance){
+    float tau=0.,u=0.;
+    for(int k=0;k<15;k++){
+        float lengthM=min(distance-u,H*(.68+.138*float(k)+.032*float(k*k)));
+        vec3 a=point+direction*((u+.5*lengthM)/H);
+        if(any(lessThan(a,vec3(.1)))||any(greaterThan(a,vec3(SZ)-.1)))break;
+        tau+=lengthM*localDensity(a);
+        u+=lengthM;
+        if(tau>9.||u>=distance-.002)break;
+    }
+    // Direct light plus a short, reduced-extinction multiple-scattering
+    // term. Selectivity is shared by all detector angles.
+    return .83*exp(-.87*tau)+.17*exp(-.272*tau);
+}
+float fireAt(vec3 posM){
+    vec3 aim=posM-pos;
+    float farM=max(.03,length(aim));
+    return incident(aim/farM,farM);
+}
+#endif
+void storeCell(){
+    float d=density(cell);
+    float shadow=0.;
+    float hot=0.;
+    if(d>.000008){
+#ifdef FINE
+        float a=.224*incident(vec3(0,1,0),88.);
+        a+=.194*(incident(vec3(.8,.6,0),77.)+incident(vec3(-.8,.6,0),77.)+
+                 incident(vec3(0,.6,-.8),77.)+incident(vec3(0,.6,.8),77.));
+        float y=13.+source.w;
+        float l=max(4.,y-min(97.,8.+.79*source.w));
+        float h=max(l+3.,y-.51*min(114.,source.w));
+        float b=.424*fireAt(vec3(-1.4,l,-1.39))+.388*fireAt(vec3(1.19,h,1.36))
+               +.188*fireAt(vec3(.891,max(h,y-3.),-.929));
+        shadow=-log(max(.0001,a))/.68;
+        hot=-log(max(.0001,b))/.63;
+#else
+        vec3 inc=vec3(0.,1.,.16);
+        vec3 beam=vec3(.0,min(89.,13.+.51*source.w),.0)-pos;
+        float stepLength=min(length(beam)/9.,4.0);
+        vec3 dir=normalize(beam)*stepLength/H;
+        for(int j=0;j<9;j++){
+            float u=(float(j)+.5);
+            shadow+=density(cell+ivec3(round(inc*u*(1.+u*.319))))*H*(1.+.638*u);
+            hot+=density(cell+ivec3(round(dir*u)))*stepLength;
+        }
+#endif
+    }
+    // Nonlinear scalar coding preserves the fine low-density boundary.
+    vec4 value=vec4(sqrt(d/(.16+d)),exp(-.68*shadow),exp(-.63*hot),sat(.057*fetch(V,cell).w));
+    uvec3 size=gl_NumWorkGroups*gl_WorkGroupSize;
+    uvec3 xyz=gl_GlobalInvocationID;
+    encoded[xyz.x+size.x*(xyz.y+size.y*xyz.z)]=packUnorm4x8(value);
+}
+void main(){ KERNEL(); }

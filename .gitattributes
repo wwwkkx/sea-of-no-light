@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.webp binary
+*.jpg binary
+*.m4s binary
+*.m4a binary
+*.mp4 binary
+*.woff2 binary
+docs/lib/hls.min.js linguist-vendored
+docs/data/*.js linguist-generated
+docs/data/*.json linguist-generated
+docs/stream/** linguist-generated

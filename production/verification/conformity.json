@@ -1,0 +1,10 @@
+{
+ "method": "Aligned 640x360 full-range luma from the original and delivered encoding. First 292 rows exclude captions. Text zones tested independently.",
+ "checked": 2412,
+ "maximumMeanError": 0.44325,
+ "minimumPSNR": 50.7837,
+ "medianPSNR": 54.408100000000005,
+ "pictureErrors": [],
+ "missingSubtitles": [],
+ "unexpectedTitles": []
+}

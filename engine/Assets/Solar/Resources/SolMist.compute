@@ -1,0 +1,74 @@
+#pragma kernel Cellular
+#pragma kernel Convection
+#pragma target 5.0
+#include "../Renderer/Frame.hlsl"
+
+// Periodic 96^3. R and G are inverted cellular distances. B is smooth
+// multi-octave structure. A is a higher frequency field for edge erosion.
+RWTexture3D<float4> _SolMistWrite;
+uint MistSeed(int3 cell,int n) {
+    uint3 k=(uint3)(cell+n)%((uint)n);
+    return SolHash(k.x*0xbc4ee751u+k.y*0x7e03133du+k.z*0x83d2e859u+0x588b3dfdu);
+}
+float CellularAt(float3 p,int n) {
+    float3 q=p*n;
+    int3 cell=(int3)floor(q);
+    float3 uv=frac(q);
+    float best=2;
+    [loop] for(int z=-1;z<=1;z++){
+        [unroll] for(int y=-1;y<=1;y++) [unroll] for(int x=-1;x<=1;x++){
+            int3 offset=int3(x,y,z);
+            uint v=MistSeed(cell+offset,n);
+            float3 feature=(float3)(uint3(v,v>>10,v>>20)&1023u)*(1./1024);
+            float3 d=offset+feature*.90+.05-uv;
+            best=min(best,dot(d,d));
+        }
+    }
+    return saturate(1-sqrt(best));
+}
+float SmoothAt(float3 p,int n) {
+    float3 q=p*n;
+    int3 cell=(int3)floor(q);
+    float3 t=frac(q);
+    t=t*t*(3-2*t);
+    float result=0;
+    [unroll] for(int k=0;k<8;k++) {
+        int3 bits=int3(k&1,(k>>1)&1,(k>>2)&1);
+        float3 a=lerp(1-t,t,bits);
+        result+=a.x*a.y*a.z*((MistSeed(cell+bits,n)>>8)*(1./16777216));
+    }
+    return result;
+}
+[numthreads(4,4,4)]
+void Cellular(uint3 id:SV_DispatchThreadID) {
+    float3 p=(float3(id)+.5)/96;
+    float a=CellularAt(p,6),b=CellularAt(p,15);
+    float c=.57*SmoothAt(p,4)+.27*SmoothAt(p,8)+.16*SmoothAt(p,16);
+    float d=SmoothAt(p,29);
+    _SolMistWrite[id.xyz]=float4(a,b,c,d);
+}
+
+// Periodic Voronoi edge distance. A lane belongs to the two closest
+// convection cells. Computing it once keeps the inner render loop small.
+[numthreads(4,4,4)]
+void Convection(uint3 id:SV_DispatchThreadID) {
+    float3 p=(float3(id)+.5)/96;
+    float3 q=p*7;
+    int3 cell=(int3)floor(q);
+    float3 uv=frac(q);
+    float first=9,second=10,hot=0;
+    [loop] for(int z=-1;z<=1;z++) {
+        [unroll] for(int y=-1;y<=1;y++) [unroll] for(int x=-1;x<=1;x++){
+            int3 offset=int3(x,y,z);
+            uint seed=MistSeed(cell+offset,7);
+            float3 jitter=(float3)(uint3(seed,seed>>10,seed>>20)&1023u)*(1./1024);
+            float3 d=offset+jitter*.82+.09-uv;
+            float d2=dot(d,d);
+            hot=d2<first?(seed&255u)/255.:hot;
+            second=min(second,max(first,d2));
+            first=min(first,d2);
+        }
+    }
+    float network=saturate((sqrt(second)-sqrt(first))*2.04);
+    _SolMistWrite[id.xyz]=float4(network,hot,saturate(1-sqrt(first)),SmoothAt(p,24));
+}

@@ -1,0 +1,26 @@
+# Workstations
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.user
+*.swp
+.env*
+__pycache__/
+*.py[cod]
+node_modules/
+bin/
+obj/
+*.log
+*.tmp
+*.wav
+*.mov
+*.blend
+*.exr
+*.zip
+# Only browser-ready MP4s belong in the tree
+*.mp4
+!docs/reels/*.mp4
+!docs/stream/*/init.mp4
+.local/
+.cache/

@@ -1,0 +1,109 @@
+"""2099 emergency optical fix. Geometric vectors in the ICRF frame, TDB days from J2000.
+The transfer plotted on the wall uses the same epochs and asymptotes as the filmed flybys.
+"""
+from pathlib import Path
+import sys, os, json, hashlib
+import numpy as np
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'navigation'))
+import assist as a
+from scipy.interpolate import CubicHermiteSpline
+from scipy.optimize import brentq
+from scipy.integrate import solve_ivp
+import datetime as dt
+
+def tables(root):
+    result = {}
+    for n in (399,5,7):
+        path=root/(str(n)+'.txt')
+        text=path.read_text(encoding='utf8')
+        assert 'J2000' in text or 'ICRF' in text
+        lines=text.split('$$SOE')[1].split('$$EOE')[0].strip().splitlines()
+        x=np.array([[float(s) for i,s in enumerate(r.split(',')) if i==0 or 2<=i<=7] for r in lines])
+        result[n]=CubicHermiteSpline(x[:,0]-2451545.,x[:,1:4],x[:,4:]*a.DAY,extrapolate=False)
+    return result
+
+def grid(eph,year):
+    # Cache the Jovian outbound energy as a function of time of flight.
+    j=a.time(year,1,1)+np.arange(658,2215,5,dtype=float)
+    j=j[j<a.time(2111,12,30)]
+    table=a.time(year,1,1)+np.arange(0,365,2,dtype=float)
+    t0,t1=np.meshgrid(table,j)
+    v0,v1=a.lambert(eph[399](t0),eph[5](t1),a.DAY*(t1-t0))
+    vi=v1-eph[5](t1,1)/a.DAY
+    v=a.norm(v0-eph[399](t0,1)/a.DAY)
+    print(year,'Minimum velocity',np.nanmin(v),flush=True)
+    offset=np.arange(1.5,20.,.09)*365.25
+    u=j[:,None]+offset[None,:]
+    v2,_=a.lambert(eph[5](j[:,None]),eph[7](u),(u-j[:,None])*a.DAY)
+    vaj=a.norm(v2-eph[5](j[:,None],1)/a.DAY)
+    vmin=np.min(vaj,axis=1)[:,None];vmax=np.max(vaj,axis=1)[:,None]
+    sel=(t1-t0>268)&(v<23)&(a.norm(vi)>vmin)&(a.norm(vi)<vmax)
+    d,h=t0[sel],t1[sel]
+    targets=a.norm(vi[sel]);idx=np.searchsorted(j,h)
+    if not len(h):return
+    mask=(vaj[idx,:-1]-targets[:,None])*(vaj[idx,1:]-targets[:,None])<=0
+    i,q=np.nonzero(mask);d=d[i];h=h[i];targets=targets[i]
+    f=vaj[idx[i],q];g=vaj[idx[i],q+1]
+    k=h+offset[q]+(targets-f)/(g-f)*(offset[q+1]-offset[q])
+    m=a.encounters(eph,d,h,k)
+    ok=(m['rp']>3.91)&(m['rp']<60)&(m['assist']>0.15)&(m['approach']>4)
+    if not ok.any(): print('Best rp',np.max(m['rp']),np.max(m['assist']));return
+    cost=m['depart']+.17*(m['rp']-4)+.3*np.abs(m['vu']-9.8)+.0004*(k-d)
+    for key in (cost,m['depart'],-m['assist'],np.abs(m['rp']-3.92)+np.abs(m['vu']-9.8)):
+        z=np.where(ok)[0][np.argmin(key[ok])]
+        print((a.J2000+dt.timedelta(days=d[z])).date(),int(h[z]-d[z]),round(k[z]-h[z],2),*(round(m[y][z],3) for y in ['depart','rp','assist','vin','vu','approach','bend']))
+
+EPOCH="2099-12-25T10:21:00"
+def solution(e):
+    t0=(dt.datetime.fromisoformat(EPOCH)-a.J2000).total_seconds()/a.DAY+(11176+69.184)/a.DAY
+    def mismatch(t):
+        v0,v1=a.lambert(e[399](t0),e[5](t),a.DAY*(t-t0))
+        return a.norm(v0-e[399](t0,1)/a.DAY)-9.480105894
+    tj=brentq(mismatch,t0+1300,t0+1540,xtol=1e-11)
+    tu=brentq(lambda t:a.encounters(e,t0,tj,t)['gap'],tj+1000,tj+6700,xtol=1e-11)
+    m=a.encounters(e,t0,tj,tu)
+    j=a.arc(m['v1']-m['uj'],m['v2']-m['uj'],a.GJ,a.POLE_J)
+    u=a.next_leg(m,4.38*a.RU,.64)
+    return (t0,tj,tu),m,j,u
+
+def draw_samples(t0,t1,r,v):
+    def rhs(t,s):
+        return np.r_[s[3:],-a.GM*s[:3]/a.norm(s[:3])**3]
+    step=(t1-t0)*a.DAY
+    t=step*np.linspace(0,1,1501)**1.48
+    iv=solve_ivp(rhs,[0,step],np.r_[r,v],t_eval=t,method='DOP853',rtol=8e-13,atol=1e-10,max_step=12*a.DAY)
+    assert iv.success
+    return np.column_stack((t0+t/a.DAY,iv.y[:3].T/a.AU,iv.y[3:].T))
+
+def generate(root,out):
+    out.mkdir(exist_ok=True,parents=True)
+    e=tables(root)
+    (t0,tj,tu),m,j,u=sol=solution(e)
+    esc=a.beyond(m['ice'],m['uu']+u['vo'],tu)
+    launch=draw_samples(t0,tj,m['earth'],m['v0'])
+    cruise=draw_samples(tj,tu,m['jove'],m['v2'])
+    last=draw_samples(tu,esc[-1]['days'],m['ice'],m['uu']+u['vo'])
+    bc=float(np.interp(2.69,a.norm(launch[:,1:4]),launch[:,0]))
+    fix=np.array(esc[-1]['icrs_au'])
+    obs=(dt.datetime(2099,8,11,2,17,3)-a.J2000).total_seconds()/a.DAY+69.184/a.DAY
+    line=fix-e[399](obs)/a.AU
+    ra=np.degrees(np.arctan2(line[1],line[0]))%360
+    dec=np.degrees(np.arcsin(a.unit(line)[2]))
+    attrs=dict(launch_utc=EPOCH+'Z',belt_epoch=bc,observed_utc='2099-08-11T02:17:03Z',
+        optical_fix=dict(range_au=a.norm(line),ra_deg=ra,dec_deg=dec,light_hours=a.norm(line)*a.AU/299792.458/3600,
+            description='Fictional fixed heliocentric target at extrapolated outward crossing. Apparent direction here is geometric, geocentric ICRF.'),
+        input_sha256={str(n):hashlib.sha256((root/(str(n)+'.txt')).read_bytes()).hexdigest() for n in (399,5,7)},
+        b_plane=dict(uranus_radius=4.38,clock_rad=.64),launch_to_patch='Matches magnitude of the escape excess. Orientation of Earth departure and ground lighting separately staged.')
+    a.export(out/'AssistData.cs',out/'assist2099.json',root/'399.txt',solution=sol,attributes=attrs,
+             origin='// Generated by tools/dark/cinema/signal/route.py from JPL Horizons DE441 vectors.')
+    np.savez(out/'transfer.npz',launch=launch,cruise=cruise,escape=last)
+    print('Optical fix:',fix,ra,dec,bc)
+    print('Excess',m['depart'],'RJ',j['rp']/a.RJ,'RU',u['rp']/a.RU)
+
+if __name__=='__main__':
+    import argparse
+    p=argparse.ArgumentParser()
+    p.add_argument('vectors',type=Path)
+    p.add_argument('output',type=Path)
+    args=p.parse_args()
+    generate(args.vectors,args.output)

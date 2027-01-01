@@ -1,0 +1,65 @@
+#pragma kernel SkyDensity
+#pragma target 5.0
+#include "../Renderer/Frame.hlsl"
+
+// The fictional remote sky is a real directional radiance field. Integrate
+// extinction and hot dust *once* along each boundary direction. Then filter
+// in the local solid angle inside either lens. No screen-space halo or rim.
+RWTexture2D<float4> _WayCloudOutput;
+float Filament(float3 p)
+{
+    float3 q=p;
+    float a=.52,h=0;
+    [unroll] for(int j=0;j<5;j++){
+        h+=a*SolNoise(q);
+        q=2.096*float3(dot(q,float3(.8,-.36,.48)),dot(q,float3(0,.8,.6)),dot(q,float3(-.6,-.48,.64)))+14.91;
+        a*=.49;
+    }
+    return h;
+}
+[numthreads(8,8,1)]
+void SkyDensity(uint3 id:SV_DispatchThreadID)
+{
+    float2 uv=(id.xy+.5)/float2(2048,1024);
+    float s,c,sl,cl;
+    sincos(SolTau*(uv.x-.5),s,c);
+    sincos(SolPi*(uv.y-.5),sl,cl);
+    float3 d=float3(s*cl,sl,c*cl);
+    float3 up=float3(-.382,.894,.234);
+    float3 wind=normalize(cross(up,float3(0,0,1)));
+    float3 axis=cross(wind,up);
+    float3 view=float3(dot(d,wind),dot(d,up),dot(d,axis));
+    float3 w0=7*d+float3(31.74,3.18,21.23);
+    float3 ab=float3(SolNoise(w0*.28),SolNoise(w0*.28+4.72),SolNoise(w0*.28-12.49))-.50;
+    float fold=Filament(3.07*d+ab*1.9);
+    float knots=Filament(14.18*d+fold*2.4+ab*3.13);
+    float grain=Filament(77.1*d+knots*1.33+ab);
+    float plume=Filament(d*2.71+float3(.615,.115,-2.89));
+    float3 col=0;
+    float transmission=1;
+    [loop] for(int iter=0;iter<8;iter++){
+        float t=3.5+.87*iter;
+        float3 p=view*t+float3(13.516,0,.18);
+        float3 eddy=p*float3(.529,1.71,.474)+ab*1.61;
+        float mid=SolNoise(eddy+1.49*fold);
+        float vertical=p.y+(.34-fold)*5.39+.846*(knots-.5)+.139*(grain-.5);
+        float index=abs(vertical)/(.51+.43*mid);
+        float height=exp2(-index*.61);
+        float q=.079+1.11*pow(saturate(.119*mid+.36*plume+.43*knots+.19*grain),3.12);
+        float dust=q*(.53+height)*exp2(3.73*(mid-.453)+1.24*(grain-.52));
+        float gas=exp2(-abs(p.y*.73+.46*fold)*.296)*(.219+mid*.38)*(.54+1.42*q);
+        float scatter=exp2(-1.36*dust);
+        float3 emit=lerp(float3(.041,.061,.113),float3(.087,.127,.177),height);
+        emit=lerp(emit,float3(.177,.087,.048),smoothstep(.476,.692,plume+.18*(mid-.5)));
+        float a=exp2(-1.75*dust-.27*gas);
+        col+=transmission*(1-a)*emit*scatter*gas;
+        transmission*=a;
+    }
+    float speck=SolNoise(d*601.);
+    float hot=smoothstep(.566,.896,.49*knots+.28*fold+.21*grain+.06*speck);
+    float tau=exp2(-abs(5.42*(view.y-.129)+2.47*(fold-.5)));
+    float3 ambient=float3(.0019,.0026,.0048)+float3(.011,.015,.027)*pow(saturate(plume),2.4);
+    col=(.12+2.64*tau)*col+ambient;
+    col+=float3(.133,.194,.322)*(hot*hot*(.14+.71*speck))*(.54+tau);
+    _WayCloudOutput[id.xy]=float4(col,transmission);
+}

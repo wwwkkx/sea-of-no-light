@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070809">
+<meta name="color-scheme" content="dark">
+<title>Sea of No Light — A film by AresW</title>
+<meta name="description" content="In 2099, Earth receives a distress signal from a ship sealed away for thirty years. Watch the short film, examine its flight data and compare individual frames.">
+<meta property="og:type" content="video.movie"><meta property="og:title" content="Sea of No Light — A film by AresW">
+<meta property="og:description" content="The last ship on Earth is calling from beyond the solar system. An original science-fiction short and interactive flight record.">
+<meta property="og:image" content="https://wwwkkx.github.io/sea-of-no-light/premiere.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="mark.svg">
+<link rel="preload" href="type/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="type/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="stills/umbra.webp" as="image" fetchpriority="high">
+<link rel="stylesheet" href="theater.css">
+</head>
+<body data-view="film">
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="sprites">
+<symbol id="logo" viewBox="0 0 69 36"><path fill="currentColor" d="M0 34 18 2h4L9 34zM20 2h5l11 21L46 2h6L36 35h-3zM11 26l3-5h9l2 5zM44 25l3-7 3 6L61 2h7L51 35h-3z"/><circle fill="#dfb792" cx="34.7" cy="9" r="2.4"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M5.5 4.7Q5.5 2.6 7.4 3.7L20.5 11Q22 12 20.5 13L7.4 20.4Q5.5 21.4 5.5 19.3Z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M5 4h5v16H5zm9 0h5v16h-5z"/></symbol>
+<symbol id="panes" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M3 15h18M9 4v5m6 6v5"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m0-6-6 6"/></symbol>
+<symbol id="panel" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M15 4v16M5 14l3-5 2 5 2-3M18 9h1m-1 3h1m-1 3h1"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M2 8H22M2 16H22"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7"/></symbol>
+</svg>
+<header id="mast">
+<a class="brand" href="#film" aria-label="AresW, return to film"><svg><use href="#logo"/></svg><span>AresW</span></a>
+<nav aria-label="Main" id="navigation">
+<a href="#film">The film</a><a href="#flight">Flight record</a><a href="#studies">Frame studies</a><a href="#making">Making of</a>
+</nav>
+<a href="https://github.com/wwwkkx/sea-of-no-light" class="src" target="_blank" rel="noopener">GitHub <svg><use href="#up"/></svg></a>
+<button id="menuB" aria-controls="navigation" aria-label="Open navigation" aria-expanded="false"><svg><use href="#menu"/></svg></button>
+</header>
+<main>
+<section id="film" class="view">
+<div id="cosmos" aria-hidden="true"><div class="veil"></div></div>
+<div id="hero">
+<div class="kicker"><i></i>A film by AresW</div>
+<h1>Sea <small>of</small><br>No Light</h1>
+<p>In 2099, Earth receives a distress signal from a ship that’s been sealed away for thirty years.</p>
+<div class="actions">
+<button id="watch" class="primary"><svg><use href="#play"/></svg>Watch film <span>05:56</span></button>
+<button id="indexB" class="scene-link"><svg><use href="#grid"/></svg>Scene index</button>
+</div>
+</div>
+<div class="filmfooter">
+<div class="ambience"><button id="sound" aria-pressed="false"><i class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i><span>Sound off</span></button>
+<button id="motion" aria-label="Pause background" title="Pause background"><svg><use href="#pause"/></svg></button></div>
+<div id="reelNav" aria-label="Preview scenes" role="group">
+<div id="legend"><span id="currentNo">01</span><i></i><span id="reelName">Event horizon</span></div>
+<div id="strip"></div>
+<div class="arrows"><button id="prevReel" aria-label="Previous preview"><svg><use href="#left"/></svg></button><button id="nextReel" aria-label="Next preview"><svg><use href="#right"/></svg></button></div>
+</div>
+</div>
+<audio id="amb" preload="none" loop src="reels/ambience.m4a"></audio>
+</section>
+<section id="theatre" class="view" hidden aria-label="Film player">
+<div id="auditorium">
+<div id="screen">
+<video id="feature" playsinline preload="none" poster="stills/umbra.webp" aria-label="Sea of No Light with English subtitles"></video>
+<div class="oplayer">
+<div id="playerTop"><button id="back" class="icontext" aria-label="Back to film page"><svg><use href="#left"/></svg><span>Sea of No Light</span></button>
+<button id="toc" class="icontext" aria-label="Scene index"><svg><use href="#grid"/></svg><span>Scenes</span></button></div>
+<button id="centre" aria-label="Play"><svg><use href="#play"/></svg></button>
+<div id="transport">
+<div class="track"><div id="ticks"></div><input type="range" id="seek" min="0" max="8552" step="1" value="0" aria-label="Seek film"><span id="hoverstamp"></span></div>
+<div class="tools">
+<button id="playB" aria-label="Play"><svg><use href="#play"/></svg></button>
+<button id="volume" aria-label="Mute"><svg><use href="#audio"/></svg></button>
+<span class="tc"><b id="elapsed">00:00</b> / 05:56</span>
+<span id="shot"></span>
+<button id="telemetry" class="icontext" aria-pressed="false" title="Flight record (F)" aria-label="Flight record"><svg><use href="#panel"/></svg><span>Flight record</span></button>
+<label for="quality" class="sr">Video quality</label><select id="quality" aria-label="Video quality"><option value="-1">Auto</option></select>
+<button id="fullscreen" title="Fullscreen" aria-label="Fullscreen"><svg><use href="#full"/></svg></button>
+</div></div>
+</div>
+<div id="loading" hidden>Loading film</div><div id="warning" hidden role="alert"></div>
+</div>
+<aside id="flightPanel" hidden>
+<div class="tagline"><span>Flight record</span><button id="closeFlight" aria-label="Close flight record"><svg><use href="#close"/></svg></button></div>
+<div id="frameTools"><button aria-label="Previous frame" id="stepBack"><svg><use href="#left"/></svg></button><output id="frameTime"></output><button aria-label="Next frame" id="stepNext"><svg><use href="#right"/></svg></button></div>
+<div class="labelselect"><label for="sector">Flight segment</label><select id="sector"></select></div>
+<div id="hudClock"></div><div id="gauges"></div>
+<p id="explain"></p><a hidden id="toFlyby" class="textlink" href="#making/jupiter">Explore this trajectory <svg><use href="#arrow"/></svg></a><div class="labelselect"><label for="eventList">Go to event</label><select id="eventList"><option value="">Choose an event</option></select></div>
+<p class="footnote">Values come from the film’s simulation and camera records. Mission time can jump at a cut. Frame numbers start at zero.</p>
+</aside>
+</div>
+</section>
+<section id="studies" class="view inner" hidden>
+<div class="sectionbar"><div class="kicker"><i></i>Two frames, one crop</div><div class="arrows">
+<button id="prevStudy" aria-label="Previous frame study"><svg><use href="#left"/></svg></button><button id="nextStudy" aria-label="Next frame study"><svg><use href="#right"/></svg></button></div></div>
+<div class="studygrid">
+<div id="pair"><img id="before" alt=""><img id="after" alt=""><span id="rail"><i>‹ &nbsp; ›</i></span>
+<div class="frame a"></div><div class="frame b"></div><input id="reveal" aria-label="Reveal earlier frame" min="0" max="1000" step="1" type="range" value="500"></div>
+<div class="studyinfo">
+<span class="micro" id="studyNumber"></span>
+<h2 id="studyTitle"></h2><p id="studyText"></p>
+<label for="studySelect" class="sr">Change the comparison</label><select id="studySelect"></select>
+<button class="textlink" id="studyPlay">View in flight record <svg><use href="#arrow"/></svg></button>
+</div></div><div id="pairline"><span>Drag the divider to compare exposures.</span><span id="crop"></span></div>
+<div id="studyThumbs"></div>
+</section>
+<section id="making" class="view" hidden aria-label="Making of">
+ <div class="storyhero">
+  <div class="kicker"><i></i>Making of</div>
+  <h2>Building<br>the last ship</h2>
+  <a class="textlink" href="#making/jupiter">Try the gravity assist <svg><use href="#arrow"/></svg></a>
+ </div>
+ <article class="story">
+  <p class="lead">For thirty years, Seven has sat in storage. Now a signal from the far side of the Solar System is calling Earth with the ship’s own serial number.</p>
+  <div class="storyrow">
+   <figure><img src="stills/control.webp" alt="Mission equipment in the control room at Jinchang" loading="lazy" width="1600" height="900"><figcaption>Jinchang, 2099 &nbsp; / &nbsp; Mission control</figcaption></figure>
+   <div class="bodycopy">
+    <div class="kicker"><i></i>01 &nbsp; The signal</div>
+    <h3>An empty room</h3>
+    <p>We never see the people making this decision. We hear their footsteps and catch what they leave behind. A headset hangs in front of a receiver. An empty pressure suit waits under a work light.</p>
+    <p>We built the consoles, instrument housings and the suit’s collar in three dimensions. Watch the visor as the camera moves. The reflections tell you where the lights are, even when they leave the frame.</p>
+    <a class="textlink" href="#studies/3">Compare the visor reflections <svg><use href="#arrow"/></svg></a>
+   </div>
+  </div>
+  <div class="storyrow alt">
+   <figure><img src="stills/above.webp" alt="A camera on the rocket looks down through steam at the launch complex" loading="lazy" width="1600" height="900"><figcaption>Camera on the vehicle &nbsp; / &nbsp; Tower clearance</figcaption></figure>
+   <div class="bodycopy">
+    <div class="kicker"><i></i>02 &nbsp; The launch</div>
+    <h3>Where the water goes</h3>
+    <p>The deluge starts before liftoff. The flame trench directs the exhaust, so the cloud spreads unevenly. A feed sampled 80 times a second drives a volume of vapour, droplets, spray and dust downstream of the deflector.</p>
+    <p>Step through ignition and compare the rate of water delivery with the amount that vaporises. The simplified flow model covers the trench and its surroundings. It stops short of modelling combustion inside the engines.</p>
+    <a class="textlink" href="#flight/1438">Inspect ignition <svg><use href="#arrow"/></svg></a>
+   </div>
+  </div>
+  <div class="storyrow">
+   <figure><img src="stills/home.webp" alt="The blue Earth seen through the spacecraft’s layered pressure window" loading="lazy" width="1600" height="900"><figcaption>Seven &nbsp; / &nbsp; Forward port</figcaption></figure>
+   <div class="bodycopy">
+    <div class="kicker"><i></i>03 &nbsp; In orbit</div>
+    <h3>Four panes of glass</h3>
+    <p>The flight hardware carries its history. Dried water on metal, abrasion on paint and a scratched inner window catch the light differently. The clamps, seals and separate panes stay in place as the view shifts in the cabin.</p>
+    <p>Outside, the folded arrays open around their hinges. The transfer stage approaches, makes soft contact and locks into the ring before departure.</p>
+    <a class="textlink" href="#studies/15">Follow the docking mechanism <svg><use href="#arrow"/></svg></a>
+   </div>
+  </div>
+  <section id="flyby" aria-labelledby="slingshotTitle" class="bodycopy">
+   <div class="kicker"><i></i>04 &nbsp; Flight dynamics</div>
+   <h3 id="slingshotTitle">A bend in the flight path</h3>
+   <p>Drag time across the encounter. At equal distances before and after closest approach, Seven has the same speed relative to the planet. Its direction has changed. Add the planet’s orbital velocity and the speed relative to the Sun changes, too.</p>
+   <div class="lab">
+    <div class="labtop">
+     <div class="worldchoice" role="group" aria-label="Planet"><button id="jove" aria-pressed="true">Jupiter</button><button id="icegiant" aria-pressed="false">Uranus</button></div>
+     <span>Encounter plane &nbsp; / &nbsp; km</span>
+    </div>
+    <div class="labgrid">
+     <div class="diagram">
+      <canvas id="conic" width="820" height="450" aria-label="Planet-centred path of Seven. Adjust the time slider to change the spacecraft position."></canvas>
+      <div class="labcontrols">
+       <div class="labhead"><label for="offset">Time from closest approach</label><output id="timeOffset" for="offset"></output></div>
+       <input type="range" id="offset" aria-label="Seconds from closest approach" min="-25200" max="25200" value="-1800" step="1">
+       <div class="labends"><button id="inbound">Inbound</button><button id="peri">Closest approach</button><button id="outbound">Outbound</button></div>
+      </div>
+     </div>
+     <div class="labstats">
+      <dl>
+       <div><dt>Altitude</dt><dd><output id="aidAlt"></output> <small>km</small></dd></div>
+       <div><dt id="worldname">Relative to Jupiter</dt><dd><output id="aidWorld"></output> <small>km/s</small></dd></div>
+       <div><dt>Relative to the Sun</dt><dd><output id="aidSun"></output> <small>km/s</small></dd></div>
+       <div><dt>Full turn angle</dt><dd><output id="aidAngle"></output><small>°</small></dd></div>
+       <div><dt>Net solar speed gain</dt><dd><output id="aidDelta"></output> <small>km/s</small></dd></div>
+      </dl>
+      <a id="seeArc" class="textlink" href="#flight/3794">Find Seven in the film <svg><use href="#arrow"/></svg></a>
+     </div>
+    </div>
+    <div class="method">This two-body calculation uses the encounter parameters from the flight code. The slider covers a longer arc than the shots. Net gain compares the incoming and outgoing asymptotes. The planet and track share one distance scale. The marker is enlarged.</div>
+   </div>
+  </section>
+  <div class="storyrow alt">
+   <figure><img src="stills/gate.webp" alt="The star field bends across the wormhole mouth" loading="lazy" width="1600" height="900"><figcaption>Beyond the Kuiper belt &nbsp; / &nbsp; A hypothetical passage</figcaption></figure>
+   <div class="bodycopy">
+    <div class="kicker"><i></i>05 &nbsp; The crossing</div>
+    <h3>Two skies, one opening</h3>
+    <p>A ray that misses the throat can loop back into the same sky. Another, just beside it, passes through to the far side. A model called an Ellis wormhole gives us a way to trace the difference.</p>
+    <p>No such passage has been observed. We chose a throat radius of 180,000 kilometres and modelled how a flexible array responds as the tidal load changes.</p>
+    <a class="textlink" href="#flight/5323">Examine the wing response <svg><use href="#arrow"/></svg></a>
+   </div>
+  </div>
+  <div class="storyrow">
+   <figure><img src="stills/umbra.webp" alt="Seven, dwarfed by a black hole and its luminous disc" loading="lazy" width="1600" height="900"><figcaption>Final approach &nbsp; / &nbsp; Light received by a distant observer</figcaption></figure>
+   <div class="bodycopy">
+    <div class="kicker"><i></i>06 &nbsp; The last transmission</div>
+    <h3>What reaches the camera</h3>
+    <p>For the ending we chose a rotating black hole with a hundred million solar masses. On that scale, our model gives the ship relatively little tidal stress outside the horizon.</p>
+    <p>The distant camera keeps receiving light emitted earlier in the fall. That light arrives redder and fainter. The last thing we lose is the signal.</p>
+    <a class="textlink" href="#studies/23">Compare the last light <svg><use href="#arrow"/></svg></a>
+   </div>
+  </div>
+  <div class="endnotes">
+   <div class="bodycopy"><div class="kicker"><i></i>Production notes</div><h3>From SOL to Seven</h3>
+    <p>AresW developed the film from SOL, a real-time Solar System explorer, with OpenAI’s Codex and GPT-6.3 Astra. The film combines Unity HDRP scenes, Blender models, custom shaders and offline compositing. The flight record follows the finished edit, including cuts between different mission times.</p></div>
+   <div class="sources">
+    <a href="https://github.com/wwwkkx/sea-of-no-light/releases/latest" target="_blank" rel="noopener">Download the 4K film <svg><use href="#up"/></svg></a>
+    <a href="https://github.com/wwwkkx/sea-of-no-light" target="_blank" rel="noopener">Open the source code <svg><use href="#up"/></svg></a>
+    <a href="https://github.com/wwwkkx/sea-of-no-light/blob/main/PROMPTS.md" target="_blank" rel="noopener">Read the original prompt excerpts <svg><use href="#up"/></svg></a>
+    <a href="https://github.com/wwwkkx/sea-of-no-light/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits and data sources <svg><use href="#up"/></svg></a>
+   </div>
+  </div>
+  <footer class="storyfooter"><span>© AresW &nbsp; / &nbsp; Sea of No Light</span><a class="textlink" href="#film">Return to the film <svg><use href="#arrow"/></svg></a></footer>
+ </article>
+</section>
+</main>
+<dialog id="scenes" aria-labelledby="scenesTitle">
+<div class="drawerTop"><h2 id="scenesTitle">Scene index</h2><button id="closeIndex" aria-label="Close scene index"><svg><use href="#close"/></svg></button></div>
+<div class="tabs"><button data-index="chapters" aria-pressed="true">13 chapters</button><button data-index="shots" aria-pressed="false">51 shots &amp; cards</button></div>
+<div id="entries"></div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<noscript>JavaScript is required for interactive playback. <a href="stream/sea.m3u8">Open the film stream</a>.</noscript>
+<script src="data/flight.js" defer></script><script src="data/encounters.js" defer></script><script src="orbits.js" defer></script><script src="diagram.js" defer></script><script src="app.js" defer></script>
+</body></html>

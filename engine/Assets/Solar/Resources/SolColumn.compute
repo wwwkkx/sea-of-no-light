@@ -1,0 +1,89 @@
+#pragma kernel Sky
+#pragma target 5.0
+
+// View-dependent, azimuthally symmetric, single-scattering table. Both
+// outputs are 160 by 96, independent of output resolution and upscaler.
+// x encodes chord distance to the Sun. y gives the horizon extra samples.
+Texture2D<float4> _AtmosLevels;
+SamplerState sol_linear_clamp_sampler;
+RWTexture2D<float4> _AtmosSky;
+RWTexture2D<float4> _AtmosTransmission;
+float4 _AtmosEye;    // radius, observer above 1 bar, sin(solar elevation), extent
+float4 _AtmosLight;  // row centre, nominal scale height, aerosol scale, phase g
+float4 _AtmosRay;    // reference molecular scattering per bar, exposure
+float4 _AtmosDust;   // visual-band particle extinction, optical exponent
+float4 _AtmosGas;    // absorbing component, indirect bounce
+float4 _AtmosTint;   // multiple-scattering tint, number of strata
+
+float HeightAt(float start,float uy,float t) {
+    float r=_AtmosEye.x;
+    float delta=start*(2*r+start)+t*(2*(r+start)*uy+t);
+    return delta/(sqrt(max(0,r*r+delta))+r);
+}
+
+[numthreads(8,8,1)]
+void Sky(uint3 thread:SV_DispatchThreadID) {
+    float2 uv=(float2(thread.xy)+.5)/float2(160,96);
+    float e=2*uv.y-1;
+    float uy=e*abs(e);
+    float mu=1-2*uv.x*uv.x;
+    float g=_AtmosLight.w;
+    float phaseR=.75*(1+mu*mu);
+    float phaseM=(1-g*g)*pow(max(.025,1+g*g-2*g*mu),-1.5);
+    float r=_AtmosEye.x;
+    float h=_AtmosEye.y;
+    float b=(r+h)*uy;
+    float delta=(_AtmosEye.w-h)*(2*r+h+_AtmosEye.w);
+    float len=sqrt(max(0,delta+b*b))-b;
+    // Descending rays intersect the optically deep lower cloud bank.
+    float d=h*(2*r+h);
+    bool hit=uy<0 && b*b>d;
+    if(hit)len=d/max(.01,-b+sqrt(max(0,b*b-d)));
+    float3 result=0;
+    float3 trans=1;
+    float t0=0;
+    int steps=(int)_AtmosTint.w;
+    float s=_AtmosEye.z;
+    float orb=(r+h)*s;
+    float3 primary=_AtmosRay.xyz;
+    float3 secondary=_AtmosDust.xyz*_AtmosLight.z;
+    float3 loss=_AtmosGas.xyz;
+    float power=_AtmosDust.w;
+    float3 bounce=_AtmosTint.rgb*_AtmosGas.w;
+    float invSteps=1./max(_AtmosTint.w,1.);
+    [loop] for(int i=0;i<steps;i++){
+        float t1=len*(.5-.5*cos(3.141592654*(i+1)*invSteps));
+        float t=.5*(t0+t1);
+        float height=max(0,HeightAt(h,uy,t));
+        float2 coord=float2(sqrt(saturate(height/_AtmosEye.w)),_AtmosLight.x);
+        coord.x=coord.x*(255./256.)+.5/256.;
+        float4 sampleP=_AtmosLevels.SampleLevel(sol_linear_clamp_sampler,coord,0);
+        float P=exp(sampleP.x);
+        float H=sampleP.y;
+        float3 ray=primary*P;
+        float3 aerosol=secondary*exp(sampleP.x*power);
+        float3 gases=loss*P;
+        float3 extinction=ray+gases+power*aerosol;
+        float3 segment=exp(-extinction*((t1-t0)/H));
+
+        // Curved tangent approximation for the illuminated path. Below
+        // local horizontal it includes both sides of the tangent point.
+        float altitude=clamp((orb+t*mu)/(r+height),-1,1);
+        float invR=H/(r+height);
+        float column=2/(abs(altitude)+sqrt(altitude*altitude+2.546479*invR));
+        if(altitude<0)column=2.506628*rsqrt(invR)*exp(min(15,.5*altitude*altitude/invR))-column;
+        float horizon=-sqrt(saturate(height*(2*r+height)/((r+height)*(r+height))));
+        float sun=smoothstep(-.0035,.0035,altitude-horizon);
+        float3 direct=exp(-column*(ray+aerosol+gases))*sun;
+        float dusk=smoothstep(-.159,.078,altitude);
+        float3 indirect=bounce*(.012+dusk*(.30+.70*saturate(altitude+.29)));
+        float3 radiance=direct*(phaseR*ray+.945*phaseM*power*aerosol)+
+                        (ray+.93*power*aerosol)*indirect;
+        result+=trans*(1-segment)*(radiance/max(extinction,1e-9))*sampleP.z;
+        trans*=segment;
+        t0=t1;
+        if(max(trans.r,max(trans.g,trans.b))<.0005)break;
+    }
+    _AtmosSky[thread.xy]=float4(max(0,result*_AtmosRay.w),1);
+    _AtmosTransmission[thread.xy]=float4(saturate(trans),hit?0:1);
+}
