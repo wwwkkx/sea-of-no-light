@@ -154,8 +154,8 @@ function reportPlayer(){
 }
 // Warm only the small bootstrap files on a normal network. No player runs offscreen.
 const connection=navigator.connection;
-const limited=connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);
-const initialLevel=!limited&&innerWidth>=1180&&(connection?.downlink??8)>=6?1:0;
+const limited=connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType);
+const initialLevel=!limited&&connection?.effectiveType!=='3g'&&innerWidth>=1180&&(connection?.downlink??8)>=6?1:0;
 let warmed=false,hlsModule;
 function loadModule(){
  if(window.Hls)return Promise.resolve();
@@ -180,7 +180,7 @@ function prime(){
 for(const button of [$('watch'),$('indexB'),document.querySelector('nav a[href="#flight"]')].filter(Boolean)){
  button.addEventListener('pointerenter',prime,{once:true});button.addEventListener('focus',prime,{once:true})
 }
-window.addEventListener('load',()=>{if(inFilm()&&!md.matches)setTimeout(prime,550)},{once:true});
+window.addEventListener('load',()=>{if(inFilm())setTimeout(prime,350)},{once:true});
 function loadFeature(){
  if(playerSource)return;
  $('warning').hidden=true;

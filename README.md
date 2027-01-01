@@ -6,7 +6,7 @@
 
 Earth, 2099. A distress call arrives on a beam of light from beyond the Kuiper belt. The serial number belongs to Seven, the last ship on Earth. It has been in storage for thirty years.
 
-**[Watch the film](https://wwwkkx.github.io/sea-of-no-light/)** · [Download in 4K](https://github.com/wwwkkx/sea-of-no-light/releases/latest) · [Read the prompts](PROMPTS.md) · [Production notes](MAKING.md)
+**[Watch the film](https://wwwkkx.github.io/sea-of-no-light/)** · [Download in 4K](https://github.com/wwwkkx/sea-of-no-light/releases/latest) · [Film one-sheet](https://wwwkkx.github.io/sea-of-no-light/press/Sea.of.No.Light.pdf) · [Read the prompts](PROMPTS.md) · [Production notes](MAKING.md)
 
 ## Three ways into the work
 
@@ -34,7 +34,7 @@ After downloading or cloning this repository, run the following in its root with
 python -m http.server 8040 --bind 127.0.0.1 --directory docs
 ```
 
-Open [localhost:8040](http://127.0.0.1:8040/). Video loads on demand. In the player, **F** opens the flight record, **C** opens the scene index, **M** toggles audio and **,** or **.** steps one frame. **Escape** returns to the previous view.
+Open [localhost:8040](http://127.0.0.1:8040/). Video loads on demand. In the player, **F** opens the flight record, **C** opens the scene index, **M** toggles audio and **,** or **.** steps one frame. Click a chart to seek within its segment. The link icon shares a paused frame and its instruments. Click either timecode in a frame study to inspect that picture. **Escape** returns to the previous view.
 
 ### Inspect the calculations
 
