@@ -1,0 +1,35 @@
+.tagline>span{margin-right:auto}
+#copyFrame svg{width:19px;height:19px}
+#notice{max-width:min(92vw,560px);min-width:min(250px,90vw);text-align:center;overflow-wrap:anywhere}
+#getFilm{pointer-events:auto;display:flex;align-items:center;gap:7px;min-height:42px;margin-left:auto;margin-right:clamp(22px,2.6vw,54px);font-size:14px}
+#getFilm:hover,.frame:hover{color:var(--bronze)}
+#getFilm svg{width:21px;height:21px}
+.frame{z-index:4;cursor:pointer;line-height:1.7;box-shadow:0 2px 8px #0004}
+.frame:focus-visible{border-color:white}
+#hoverstamp{width:clamp(130px,12vw,200px);max-width:95%;padding:4px 4px 7px;background:#0a0c0ff7;border:1px solid #fff3;box-shadow:0 4px 28px #000a;overflow:hidden}
+#hoverStill{width:100%;display:block;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:2px}
+#hoverTitle,#hoverClock{display:block;text-align:center;font:600 12px/1.4 Manrope,Arial,sans-serif;padding:5px 4px 0}
+#hoverClock{font:12px var(--mono);color:#e9c493}
+.trend{position:relative;grid-area:1 / 2 / 3 / 3;min-width:0}
+.trend svg{display:block}
+.trend input{width:100%;position:absolute;inset:0;opacity:0;cursor:ew-resize;height:100%;padding:0;touch-action:pan-y}
+.trend:focus-within{outline:1px solid var(--bronze);outline-offset:3px}
+.trend:hover:before{content:'';position:absolute;left:var(--guide);inset-block:0;width:1px;background:#ffffff50;pointer-events:none}
+.trend:hover:after{content:attr(data-value);width:max-content;max-width:220px;pointer-events:none;position:absolute;right:0;bottom:100%;padding:5px 8px;border:1px solid #ffffff35;border-radius:4px;z-index:2;background:#1c2025;color:#faf0de;font:12px var(--mono)}
+.trend:not([data-value]):after{display:none}
+@media (min-width:801px) and (min-aspect-ratio:101/100) and (max-aspect-ratio:169/100){
+ .veil{background:linear-gradient(180deg,#020408ad,transparent 36%,transparent 60%,#010306ec),linear-gradient(90deg,#020508 0,#020508da 18%,#020508c7 32%,#02050873 49%,transparent 67%)}
+}
+@media (max-width:640px) and (max-height:704px){
+ #film{min-height:max(var(--stage),580px)}
+ #hero{padding-bottom:119px}
+ h1{font-size:clamp(41px,min(13vw,8vh),55px);margin:12px 0}
+ .actions{margin-top:17px}
+ .filmfooter{bottom:15px}
+ #hero>p{font-size:13px}
+ #strip button{width:15.5vw}
+}
+@media(max-height:500px){#hoverStill{display:none}#hoverTitle{padding-top:2px}#hoverstamp{bottom:22px}}
+@media(max-width:420px){#getFilm{font-size:12px}.tagline{gap:9px}#hoverstamp{width:120px}.frame{padding:3px 7px}}
+@media(pointer:coarse){.trend:before,.trend:after{display:none!important}}
+

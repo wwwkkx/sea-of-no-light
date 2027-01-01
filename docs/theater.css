@@ -1,5 +1,3 @@
-@font-face{font-family:Cinzel;src:url(type/cinzel.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:Manrope;src:url(type/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
 :root{color-scheme:dark;--page:#07080a;--white:#f8f5ee;--bronze:#dfb78c;--dim:#b2b2b3;--line:#ffffff26;--serif:Cinzel,Georgia,serif;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;--x:clamp(32px,5.85vw,152px);--head:clamp(72px,11vh,116px);--stage:100vh}
 @supports(height:100svh){:root{--stage:100svh}}
 *{box-sizing:border-box}

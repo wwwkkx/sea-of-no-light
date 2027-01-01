@@ -6,15 +6,16 @@
 <meta name="theme-color" content="#070809">
 <meta name="color-scheme" content="dark">
 <title>Sea of No Light — A film by AresW</title>
+<link rel="canonical" href="https://wwwkkx.github.io/sea-of-no-light/">
+<meta property="og:url" content="https://wwwkkx.github.io/sea-of-no-light/"><meta property="og:image:alt" content="Sea of No Light over a planet at dawn">
 <meta name="description" content="In 2099, Earth receives a distress signal from a ship sealed away for thirty years. Watch the short film, examine its flight data and compare individual frames.">
 <meta property="og:type" content="video.movie"><meta property="og:title" content="Sea of No Light — A film by AresW">
 <meta property="og:description" content="The last ship on Earth is calling from beyond the solar system. An original science-fiction short and interactive flight record.">
 <meta property="og:image" content="https://wwwkkx.github.io/sea-of-no-light/premiere.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="mark.svg">
-<link rel="preload" href="type/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="type/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="type/faces.css">
 <link rel="preload" href="stills/umbra.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="theater.css">
+<link rel="stylesheet" href="theater.css"><link rel="stylesheet" href="controls.css">
 </head>
 <body data-view="film">
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="sprites">
@@ -71,10 +72,11 @@
 <video id="feature" playsinline preload="none" poster="stills/umbra.webp" aria-label="Sea of No Light with English subtitles"></video>
 <div class="oplayer">
 <div id="playerTop"><button id="back" class="icontext" aria-label="Back to film page"><svg><use href="#left"/></svg><span>Sea of No Light</span></button>
+<a id="getFilm" href="https://github.com/wwwkkx/sea-of-no-light/releases/download/v1.0.0/Sea.of.No.Light.2160p.mp4" target="_blank" rel="noopener" aria-label="Download the 4K film, 925 MB" title="Download the 4K film · 925 MB"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>4K</a>
 <button id="toc" class="icontext" aria-label="Scene index"><svg><use href="#grid"/></svg><span>Scenes</span></button></div>
 <button id="centre" aria-label="Play"><svg><use href="#play"/></svg></button>
 <div id="transport">
-<div class="track"><div id="ticks"></div><input type="range" id="seek" min="0" max="8552" step="1" value="0" aria-label="Seek film"><span id="hoverstamp"></span></div>
+<div class="track"><div id="ticks"></div><input type="range" id="seek" min="0" max="8552" step="1" value="0" aria-label="Seek film"><span id="hoverstamp" hidden><img id="hoverStill" alt=""><span id="hoverTitle"></span><time id="hoverClock"></time></span></div>
 <div class="tools">
 <button id="playB" aria-label="Play"><svg><use href="#play"/></svg></button>
 <button id="volume" aria-label="Mute"><svg><use href="#audio"/></svg></button>
@@ -88,7 +90,7 @@
 <div id="loading" hidden>Loading film</div><div id="warning" hidden role="alert"></div>
 </div>
 <aside id="flightPanel" hidden>
-<div class="tagline"><span>Flight record</span><button id="closeFlight" aria-label="Close flight record"><svg><use href="#close"/></svg></button></div>
+<div class="tagline"><span>Flight record</span><button id="copyFrame" title="Copy a link to this frame" aria-label="Copy a link to this frame"><svg viewBox="0 0 24 24"><path d="m10 14 4-4m-6.5 1.5-2.8 2.8a4.2 4.2 0 0 0 6 6l3-3m2.8-4.8 2.8-2.8a4.2 4.2 0 0 0-6-6l-3 3"/></svg></button><button id="closeFlight" aria-label="Close flight record"><svg><use href="#close"/></svg></button></div>
 <div id="frameTools"><button aria-label="Previous frame" id="stepBack"><svg><use href="#left"/></svg></button><output id="frameTime"></output><button aria-label="Next frame" id="stepNext"><svg><use href="#right"/></svg></button></div>
 <div class="labelselect"><label for="sector">Flight segment</label><select id="sector"></select></div>
 <div id="hudClock"></div><div id="gauges"></div>
@@ -102,7 +104,7 @@
 <button id="prevStudy" aria-label="Previous frame study"><svg><use href="#left"/></svg></button><button id="nextStudy" aria-label="Next frame study"><svg><use href="#right"/></svg></button></div></div>
 <div class="studygrid">
 <div id="pair"><img id="before" alt=""><img id="after" alt=""><span id="rail"><i>‹ &nbsp; ›</i></span>
-<div class="frame a"></div><div class="frame b"></div><input id="reveal" aria-label="Reveal earlier frame" min="0" max="1000" step="1" type="range" value="500"></div>
+<button class="frame a" aria-label="Inspect the earlier frame" title="Inspect the earlier frame"></button><button class="frame b" aria-label="Inspect the later frame" title="Inspect the later frame"></button><input id="reveal" aria-label="Reveal earlier frame" min="0" max="1000" step="1" type="range" value="500"></div>
 <div class="studyinfo">
 <span class="micro" id="studyNumber"></span>
 <h2 id="studyTitle"></h2><p id="studyText"></p>

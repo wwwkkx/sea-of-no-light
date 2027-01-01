@@ -18,10 +18,10 @@ const md=matchMedia('(prefers-reduced-motion: reduce)');
 const offline=location.protocol==='file:';
 const $film=$('film'), v=$('feature'), a=$('amb'), hall=$('auditorium');
 const previews=[
- ['umbra','Event horizon','18%','94%','50% 50%','51% 50%','52% 50%'],
+ ['umbra','Event horizon','20.5%','94%','50% 50%','51% 50%','52% 50%'],
  ['signal','The suit','23%','90%','50% center','47% center','49% center'],
  ['ascent','Liftoff','21%','94%','center','48% center','50% center'],
- ['jupiter','Jupiter','24%','101%','center','43% center','40% center'],
+ ['jupiter','Jupiter','29%','101%','center','43% center','40% center'],
  ['throat','The crossing','17%','98%','center','46% center','57% center']
 ];
 let active=-1, reel=null, deck=null, motion=!md.matches && !navigator.connection?.saveData, audible=false;
@@ -275,8 +275,21 @@ function finishSeek(){
  if(!busySeek)return;const n=Number(seek.value);busySeek=false;go(n);if(resumeAfterDrag)playActual();resumeAfterDrag=false
 }
 seek.addEventListener('change',finishSeek);seek.addEventListener('pointercancel',finishSeek);seek.addEventListener('pointerup',finishSeek);
-seek.addEventListener('pointermove',e=>{const p=clamp(e.offsetX/seek.clientWidth,0,1);const h=$('hoverstamp');h.style.left=clamp(p*100,5,95)+'%';h.textContent=stamp(Math.round(p*END))});
-seek.addEventListener('pointerleave',()=>$('hoverstamp').textContent='');
+function seekPreview(e){
+ const p=clamp((e.clientX-seek.getBoundingClientRect().left)/seek.clientWidth,0,1);
+ const h=$('hoverstamp'),n=Math.round(p*END),idx=positionOf(F.shots,n,r=>r[1]);
+ h.hidden=false;
+ const gap=(h.offsetWidth/2+4)/seek.clientWidth;
+ h.style.left=clamp(p,gap,1-gap)*100+'%';
+ if(h.dataset.shot!==String(idx)){
+  h.dataset.shot=idx;$('hoverStill').src='stills/shot-'+pad(idx)+'.webp';
+  $('hoverTitle').textContent=F.shots[idx][0]
+ }
+ $('hoverClock').textContent=precise(n)
+}
+seek.addEventListener('pointermove',seekPreview);
+seek.addEventListener('pointerdown',seekPreview);
+for(const name of ['pointerleave','pointerup','pointercancel'])seek.addEventListener(name,()=>$('hoverstamp').hidden=true);
 F.chapters.slice(1).forEach(c=>{const i=document.createElement('i');i.style.left=c[1]*100/END+'%';$('ticks').append(i)});
 function updateFrame(n){
  frameNo=clamp(n,0,END);
@@ -308,12 +321,25 @@ function graph(series,n,field){
  const block=document.createElement('div');block.className='stat';
  block.innerHTML='<span></span><svg viewBox="0 0 146 42" preserveAspectRatio="none" aria-hidden="true"><path/><circle r="2.4"/></svg><output><b></b> <small></small></output>';
  block.querySelector('span').textContent=name;
+ const line=block.querySelector('svg');
+ const chart=document.createElement('div');chart.className='trend';line.replaceWith(chart);chart.append(line);
+ const scrub=document.createElement('input');scrub.type='range';scrub.min=0;scrub.max=sz-1;scrub.step=1;
+ scrub.setAttribute('aria-label','Seek in '+name+' chart');scrub.title='Drag to inspect '+name.toLowerCase();
+ chart.append(scrub);
+ scrub.onpointerdown=()=>{pendingPlay=false;v.pause()};
+ scrub.oninput=()=>{pendingPlay=false;v.pause();go(series.first+Number(scrub.value))};
+ chart.onpointermove=e=>{
+  const bounds=chart.getBoundingClientRect(),p=clamp((e.clientX-bounds.left)/bounds.width,0,1);
+  const k=Math.round(p*(sz-1));chart.dataset.value=precise(series.first+k)+'  ·  '+fmt(ys[k],digits)+' '+unit;
+  chart.style.setProperty('--guide',p*100+'%')
+ };
  block.querySelector('path').setAttribute('d',d);
  const dot=block.querySelector('circle'),amount=block.querySelector('b');
  block.querySelector('small').textContent=unit;
  $('gauges').append(block);
  const update=i=>{
-  amount.textContent=fmt(ys[i],digits);
+  const val=fmt(ys[i],digits);amount.textContent=val;
+  scrub.value=i;scrub.setAttribute('aria-valuetext',precise(series.first+i)+'  '+val+' '+unit);
   const p=points[i];dot.style.display=p?'':'none';if(p){dot.setAttribute('cx',p[0]);dot.setAttribute('cy',p[1])}
  };
  return update
@@ -364,6 +390,15 @@ function study(i,nav=true){
 }
 $('reveal').oninput=reveal;compare.onchange=()=>study(Number(compare.value));
 later('prevStudy',()=>study(studyNo-1));later('nextStudy',()=>study(studyNo+1));
+later('copyFrame',async()=>{
+ v.pause();bookmark();
+ const link='https://wwwkkx.github.io/sea-of-no-light/#flight/'+frameNo;
+ try{await navigator.clipboard.writeText(link);note('Link copied for '+precise(frameNo))}
+ catch{note(link)}
+});
+for(const [cls,side] of [['.frame.a','a'],['.frame.b','b']]){
+ document.querySelector(cls).onclick=()=>startScreen(F.studies[studyNo][side],true,false)
+}
 later('studyPlay',()=>startScreen(F.studies[studyNo].a,true,false));
 function route(){
  const hash=location.hash||'#film';activeHash=hash;
