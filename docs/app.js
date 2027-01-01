@@ -180,7 +180,10 @@ function prime(){
 for(const button of [$('watch'),$('indexB'),document.querySelector('nav a[href="#flight"]')].filter(Boolean)){
  button.addEventListener('pointerenter',prime,{once:true});button.addEventListener('focus',prime,{once:true})
 }
-window.addEventListener('load',()=>{if(inFilm())setTimeout(prime,350)},{once:true});
+// The scripts are deferred. Do not wait for the film reel to finish loading
+// before requesting the player and its first fragment in parallel.
+if(/^#(?:flight|watch)(?:\/|$)/.test(location.hash))prime();
+else setTimeout(()=>{if(inFilm())prime()},160);
 function loadFeature(){
  if(playerSource)return;
  $('warning').hidden=true;
